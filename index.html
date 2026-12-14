@@ -1,0 +1,2042 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>แผนที่รอบบ้านพัก · หนองควาย–หางดง เชียงใหม่</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap"
+        rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+            background-color: #F4F7F5;
+            color: #14241E;
+        }
+
+        .map-container {
+            height: 360px;
+            width: 100%;
+        }
+
+        @media (min-width: 768px) {
+            .map-container {
+                height: calc(100vh - 76px);
+                min-height: 520px;
+            }
+
+            .sidebar-scroll {
+                height: calc(100vh - 76px);
+            }
+        }
+
+        .custom-pin {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9999px;
+            border: 2.5px solid #ffffff;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+            color: #ffffff;
+            font-weight: 700;
+            transition: transform 0.15s ease;
+        }
+
+        .custom-pin:hover {
+            transform: scale(1.12);
+        }
+
+        .home-pulse {
+            position: relative;
+        }
+
+        .home-pulse::after {
+            content: '';
+            position: absolute;
+            inset: -6px;
+            border-radius: 9999px;
+            border: 2px solid #B85D3B;
+            animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.85);
+                opacity: 0.9;
+            }
+
+            100% {
+                transform: scale(1.45);
+                opacity: 0;
+            }
+        }
+
+        .leaflet-popup-content-wrapper {
+            border-radius: 14px;
+            padding: 2px;
+            font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+        }
+
+        .leaflet-popup-content {
+            margin: 12px 14px;
+            line-height: 1.5;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+
+<body class="overflow-x-hidden">
+    <!-- Top Bar -->
+    <header
+        class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-emerald-950/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-[#B85D3B] text-white flex items-center justify-center shrink-0 shadow-sm">
+                <i data-lucide="home" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+                <h1 id="header-title" class="text-base sm:text-lg font-bold text-[#14241E] truncate">แผนที่รอบบ้านพัก ·
+                    หนองควาย–หางดง</h1>
+                <p id="header-subtitle" class="text-xs text-emerald-900/65 truncate">พิกัดบ้านพัก: 18°42'15.1"N
+                    98°55'37.1"E · คลิกหมุดหรือรายการเพื่อดูรายละเอียดและนำทาง</p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <div class="relative">
+                <select id="lang-select" aria-label="Language"
+                    class="appearance-none pl-2.5 pr-7 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-[#F4F7F5] border border-emerald-950/15 text-[#14241E] hover:bg-[#e8efec] focus:outline-none focus:ring-2 focus:ring-[#2B6A5B]/30 cursor-pointer">
+                    <option value="th">🇹🇭 ไทย</option>
+                    <option value="en">🇺🇸 English</option>
+                    <option value="zh">🇨🇳 中文(简体)</option>
+                    <option value="zh-TW">🇹🇼 繁體中文</option>
+                    <option value="ja">🇯🇵 日本語</option>
+                    <option value="ko">🇰🇷 한국어</option>
+                    <option value="fr">🇫🇷 Français</option>
+                    <option value="de">🇩🇪 Deutsch</option>
+                    <option value="ru">🇷🇺 Русский</option>
+                    <option value="es">🇪🇸 Español</option>
+                </select>
+                <i data-lucide="chevron-down"
+                    class="w-3.5 h-3.5 text-emerald-900/60 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            </div>
+            <button id="btn-home" type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-[#EEF3F1] hover:bg-[#dce7e2] text-[#14241E] transition cursor-pointer">
+                <i data-lucide="locate-fixed" class="w-4 h-4 text-[#B85D3B]"></i>
+                <span id="lbl-btn-home">กลับบ้านพัก</span>
+            </button>
+            <button id="btn-fit-all" type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-[#EEF3F1] hover:bg-[#dce7e2] text-[#14241E] transition cursor-pointer">
+                <i data-lucide="maximize-2" class="w-4 h-4 text-emerald-700"></i>
+                <span id="lbl-btn-fit" class="hidden sm:inline">ดูทั้งหมด</span>
+            </button>
+            <button id="btn-copy-plan" type="button"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-[#2B6A5B] hover:bg-[#22564a] text-white transition cursor-pointer shadow-sm">
+                <i data-lucide="copy" class="w-4 h-4"></i>
+                <span><span id="lbl-btn-copy">คัดลอกแผน</span> (<span id="saved-count">0</span>)</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Split Layout -->
+    <div class="flex flex-col-reverse md:flex-row w-full">
+        <!-- Left Sidebar: Filters & Place Cards -->
+        <aside
+            class="w-full md:w-[410px] lg:w-[440px] shrink-0 bg-white border-r border-emerald-950/10 flex flex-col sidebar-scroll">
+            <!-- Search & Category Filters -->
+            <div class="p-4 border-b border-emerald-950/10 space-y-3 bg-white">
+                <div class="relative">
+                    <i data-lucide="search"
+                        class="w-4 h-4 text-emerald-900/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input id="search-input" type="text" placeholder="ค้นหาชื่อร้าน ห้าง 7-Eleven ปั๊ม หรือโรงเรียน..."
+                        class="w-full pl-9 pr-9 py-2 text-sm bg-[#F4F7F5] border border-emerald-950/10 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2B6A5B]/30 focus:border-[#2B6A5B]" />
+                    <button id="btn-clear-search" type="button"
+                        class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-emerald-900/50 hover:text-emerald-950 cursor-pointer"
+                        aria-label="ล้างคำค้นหา">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div class="relative">
+                        <select id="area-select" aria-label="Area"
+                            class="w-full appearance-none pl-3 pr-7 py-1.5 text-xs font-medium bg-[#F4F7F5] border border-emerald-950/10 rounded-xl text-[#14241E] focus:outline-none focus:ring-2 focus:ring-[#2B6A5B]/30 cursor-pointer"></select>
+                        <i data-lucide="map-pin"
+                            class="w-3.5 h-3.5 text-emerald-900/50 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+                    <div class="relative">
+                        <select id="place-jump-select" aria-label="Jump to place"
+                            class="w-full appearance-none pl-3 pr-7 py-1.5 text-xs font-medium bg-[#F4F7F5] border border-emerald-950/10 rounded-xl text-[#14241E] focus:outline-none focus:ring-2 focus:ring-[#2B6A5B]/30 cursor-pointer"></select>
+                        <i data-lucide="chevron-down"
+                            class="w-3.5 h-3.5 text-emerald-900/50 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+                </div>
+
+                <div id="category-filters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+                <div class="flex items-center justify-between text-xs text-emerald-900/65 pt-0.5">
+                    <span id="results-summary">กำลังแสดง 33 สถานที่</span>
+                    <span id="sort-label">เรียงตามระยะจากบ้านพัก</span>
+                </div>
+            </div>
+
+            <!-- Scrollable List -->
+            <div id="places-list" class="flex-1 overflow-y-auto p-3 space-y-2.5 bg-[#F8FAF9]"></div>
+        </aside>
+
+        <!-- Right Map Area -->
+        <main class="flex-1 relative">
+            <div id="map" class="map-container z-10"></div>
+
+            <!-- Floating Selected Place Quick Bar (Desktop/Mobile) -->
+            <div id="map-legend"
+                class="hidden sm:flex flex-wrap max-w-[calc(100%-2rem)] absolute bottom-4 left-4 z-20 bg-white/95 backdrop-blur px-3.5 py-2 rounded-xl shadow-md border border-emerald-950/10 items-center gap-x-3 gap-y-1.5 text-xs text-emerald-950/80">
+                <span class="inline-flex items-center gap-1.5"><span
+                        class="w-2.5 h-2.5 rounded-full bg-[#B85D3B]"></span>บ้านพัก</span>
+                <span class="inline-flex items-center gap-1.5"><span
+                        class="w-2.5 h-2.5 rounded-full bg-[#0F766E]"></span>คาเฟ่</span>
+                <span class="inline-flex items-center gap-1.5"><span
+                        class="w-2.5 h-2.5 rounded-full bg-[#D97706]"></span>ร้านอาหาร</span>
+                <span class="inline-flex items-center gap-1.5"><span
+                        class="w-2.5 h-2.5 rounded-full bg-[#0284C7]"></span>ห้าง/มอลล์</span>
+                <span class="inline-flex items-center gap-1.5"><span
+                        class="w-2.5 h-2.5 rounded-full bg-[#2563EB]"></span>ตลาด/ซูเปอร์</span>
+                <span class="inline-flex items-center gap-1.5"><span
+                        class="w-2.5 h-2.5 rounded-full bg-[#475569]"></span>7-11/ปั๊ม/สนามบิน</span>
+                <span class="inline-flex items-center gap-1.5"><span
+                        class="w-2.5 h-2.5 rounded-full bg-[#059669]"></span>โรงเรียนนานาชาติ</span>
+                <span class="inline-flex items-center gap-1.5"><span
+                        class="w-2.5 h-2.5 rounded-full bg-[#7C3AED]"></span>ที่เที่ยว</span>
+                <span class="inline-flex items-center gap-1.5"><span
+                        class="w-2.5 h-2.5 rounded-full bg-[#DC2626]"></span>คลินิก/ยา</span>
+            </div>
+        </main>
+    </div>
+
+    <!-- In-page Toast -->
+    <div id="toast"
+        class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 bg-[#14241E] text-white text-sm px-4 py-2.5 rounded-xl shadow-lg transition-opacity duration-200">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+        <span id="toast-msg">คัดลอกรายการเรียบร้อย</span>
+    </div>
+
+    <script>
+
+        const I18N = {
+            th: {
+                title: 'แผนที่รอบบ้านพัก · หนองควาย–หางดง',
+                subtitle: 'พิกัดบ้านพัก: 18°42\'15.1"N 98°55\'37.1"E · คลิกหมุดหรือรายการเพื่อดูรายละเอียดและนำทาง',
+                homeName: 'บ้านพักของคุณ',
+                homeCoordsLabel: 'พิกัด',
+                openHomeMap: 'เปิดพิกัดบ้านพักใน Google Maps ↗',
+                btnHome: 'กลับบ้านพัก',
+                btnFit: 'ดูทั้งหมด',
+                btnCopy: 'คัดลอกแผน',
+                searchPlaceholder: 'ค้นหาชื่อร้าน ห้าง 7-Eleven ปั๊ม หรือโรงเรียน...',
+                sortLabel: 'เรียงตามระยะจากบ้านพัก',
+                showing: n => `กำลังแสดง ${n} สถานที่`,
+                empty: 'ไม่พบสถานที่ที่ตรงกับตัวกรอง ลองเปลี่ยนพื้นที่ หมวดหมู่ หรือล้างคำค้นหาดูนะครับ',
+                kmAway: d => `ห่าง ${d} กม.`,
+                openLabel: 'เปิด:',
+                navigate: 'นำทาง',
+                navigateFull: 'นำทาง Google Maps',
+                save: 'บันทึก',
+                saved: 'บันทึกแล้ว',
+                toastSaved: 'บันทึกเข้าแผนเที่ยวแล้ว',
+                toastRemoved: 'นำออกจากรายการที่บันทึกแล้ว',
+                toastCopied: n => `คัดลอก ${n} สถานที่เรียบร้อย`,
+                toastCopyFail: 'ไม่สามารถคัดลอกอัตโนมัติได้',
+                jumpDefault: n => `เลือกสถานที่ทั้งหมด (${n})...`,
+                planHeader: 'แผนเที่ยวรอบบ้านพัก',
+                cats: {
+                    all: 'ทั้งหมด', recommended: '⭐ แนะนำ', cafe: 'คาเฟ่', dining: 'ร้านอาหาร', malls: 'ห้างและช้อปปิ้ง',
+                    markets: 'ตลาดและซูเปอร์', seven: '7-Eleven', gas: 'ปั๊มน้ำมัน/EV', transport: 'สนามบิน', schools: 'โรงเรียนนานาชาติ',
+                    attractions: 'ที่เที่ยว', medical: 'คลินิกและร้านยา', saved: 'ที่บันทึกไว้'
+                },
+                legend: {
+                    home: 'บ้านพัก', cafe: 'คาเฟ่', dining: 'ร้านอาหาร', malls: 'ห้าง/มอลล์',
+                    markets: 'ตลาด/ซูเปอร์', seven: '7-Eleven', gas: 'ปั๊มน้ำมัน', transport: 'สนามบิน', schools: 'โรงเรียนนานาชาติ',
+                    attractions: 'ที่เที่ยว', medical: 'คลินิก/ยา'
+                },
+                areas: {
+                    all: 'ทุกพื้นที่ (ทั้งหมด)',
+                    'nong-kwai': 'หนองควาย · คันคลอง · พืชสวนโลก',
+                    'kad-farang': 'กาดฝรั่ง · บ้านแหวน · หางดง',
+                    'mae-hia': 'แม่เหียะ · แม็คโคร · บิ๊กซี',
+                    'airport': 'สนามบิน · เซ็นทรัลแอร์พอร์ต',
+                    'hang-dong-nature': 'น้ำแพร่ · สะเมิง · ออบขาน · สวนกุหลาบ',
+                    'city-nimman': 'นิมมานฯ · เมญ่า · เซ็นทรัลเฟสฯ',
+                    'old-city': 'ในเมือง · ท่าแพ · ไนท์บาซาร์ · กาดหลวง'
+                }
+            },
+            en: {
+                title: 'Neighborhood Map · Nong Kwai – Hang Dong',
+                subtitle: 'House: 18°42\'15.1"N 98°55\'37.1"E · Click any pin or card for details & directions',
+                homeName: 'Your Rental House',
+                homeCoordsLabel: 'Coords',
+                openHomeMap: 'Open House in Google Maps ↗',
+                btnHome: 'House',
+                btnFit: 'Fit All',
+                btnCopy: 'Copy Plan',
+                searchPlaceholder: 'Search cafes, malls, 7-Eleven, gas, schools...',
+                sortLabel: 'Sorted by distance',
+                showing: n => `Showing ${n} places`,
+                empty: 'No places match your filter. Try changing the area, category, or search.',
+                kmAway: d => `${d} km away`,
+                openLabel: 'Hours:',
+                navigate: 'Directions',
+                navigateFull: 'Open in Google Maps',
+                save: 'Save',
+                saved: 'Saved',
+                toastSaved: 'Saved to your plan',
+                toastRemoved: 'Removed from saved list',
+                toastCopied: n => `Copied ${n} places to clipboard`,
+                toastCopyFail: 'Could not copy automatically',
+                jumpDefault: n => `Jump to any place (${n})...`,
+                planHeader: 'Chiang Mai Guest Plan',
+                cats: {
+                    all: 'All', recommended: '⭐ Recommended', cafe: 'Cafes', dining: 'Dining', malls: 'Malls & Shopping',
+                    markets: 'Markets & Grocery', seven: '7-Eleven', gas: 'Gas / EV', transport: 'Airport', schools: 'Intl Schools',
+                    attractions: 'Attractions', medical: 'Clinic & Pharmacy', saved: 'Saved'
+                },
+                legend: {
+                    home: 'House', cafe: 'Cafes', dining: 'Dining', malls: 'Malls',
+                    markets: 'Markets', seven: '7-11', gas: 'Gas', transport: 'Airport', schools: 'Schools',
+                    attractions: 'Attractions', medical: 'Medical'
+                },
+                areas: {
+                    all: 'All Areas',
+                    'nong-kwai': 'Nong Kwai · Canal Rd · Royal Park',
+                    'kad-farang': 'Kad Farang · Ban Waen · Hang Dong',
+                    'mae-hia': 'Mae Hia · Makro · Big C',
+                    'airport': 'Airport · Central Airport',
+                    'hang-dong-nature': 'Nam Phrae · Samoeng · Ob Khan · Jardín de Rosas',
+                    'city-nimman': 'Nimman · MAYA · Central Festival',
+                    'old-city': 'Ciudad Antigua · Tha Phae · Night Bazaar · Warorot'
+                }
+            },
+            zh: {
+                title: '民宿周边地图 · 杭东–农ควาย (清迈)',
+                subtitle: '民宿坐标: 18°42\'15.1"N 98°55\'37.1"E · 点击标记或列表查看详情与导航',
+                homeName: '您的民宿',
+                homeCoordsLabel: '坐标',
+                openHomeMap: '在 Google 地图中打开民宿 ↗',
+                btnHome: '回到民宿',
+                btnFit: '查看全部',
+                btnCopy: '复制行程',
+                searchPlaceholder: '搜索餐厅、商场、7-11、加油站或学校...',
+                sortLabel: '按距离民宿排序',
+                showing: n => `显示 ${n} 个地点`,
+                empty: '未找到符合条件的地点，请尝试切换区域或分类。',
+                kmAway: d => `距离 ${d} 公里`,
+                openLabel: '营业:',
+                navigate: '导航',
+                navigateFull: 'Google 地图导航',
+                save: '收藏',
+                saved: '已收藏',
+                toastSaved: '已添加到行程',
+                toastRemoved: '已从收藏中移除',
+                toastCopied: n => `已复制 ${n} 个地点`,
+                toastCopyFail: '无法自动复制',
+                jumpDefault: n => `快速选择全部地点 (${n})...`,
+                planHeader: '民宿周边行程',
+                cats: {
+                    all: '全部', recommended: '⭐ 推荐', cafe: '咖啡馆', dining: '美食餐厅', malls: '购物中心',
+                    markets: '市场与超市', seven: '7-Eleven', gas: '加油站/EV', transport: '机场', schools: '国际学校',
+                    attractions: '景点游玩', medical: '诊所与药店', saved: '已收藏'
+                },
+                legend: {
+                    home: '民宿', cafe: '咖啡', dining: '餐厅', malls: '商场',
+                    markets: '市场/超市', seven: '7-11', gas: '加油站', transport: '机场', schools: '国际学校',
+                    attractions: '景点', medical: '医疗'
+                },
+                areas: {
+                    all: '全部区域',
+                    'nong-kwai': '农ควาย · 运河路 · 皇家花园',
+                    'kad-farang': 'Kad Farang · 杭东',
+                    'mae-hia': 'Mae Hia · Makro · Big C',
+                    'airport': '清迈机场 · Central Airport',
+                    'hang-dong-nature': '楠帕 · 沙蒙 · 奥坎峡谷 · 皇家玫瑰园',
+                    'city-nimman': '宁曼路 · MAYA · Central Festival',
+                    'old-city': '古城 · 塔佩门 · 夜市 · 瓦洛洛市场'
+                }
+            },
+            'zh-TW': {
+                title: '民宿周邊地圖 · 杭東–農ควาย (清邁)',
+                subtitle: '民宿座標: 18°42\'15.1"N 98°55\'37.1"E · 點擊標記或列表查看詳情與導航',
+                homeName: '您的民宿',
+                homeCoordsLabel: '座標',
+                openHomeMap: '在 Google 地圖中開啟民宿 ↗',
+                btnHome: '回到民宿',
+                btnFit: '查看全部',
+                btnCopy: '複製行程',
+                searchPlaceholder: '搜尋餐廳、商場、7-11、加油站或學校...',
+                sortLabel: '依距離民宿排序',
+                showing: n => `顯示 ${n} 個地點`,
+                empty: '找不到符合條件的地點，請嘗試切換區域或分類。',
+                kmAway: d => `距離 ${d} 公里`,
+                openLabel: '營業:',
+                navigate: '導航',
+                navigateFull: 'Google 地圖導航',
+                save: '收藏',
+                saved: '已收藏',
+                toastSaved: '已加入行程',
+                toastRemoved: '已從收藏移除',
+                toastCopied: n => `已複製 ${n} 個地點`,
+                toastCopyFail: '無法自動複製',
+                jumpDefault: n => `快速選擇全部地點 (${n})...`,
+                planHeader: '民宿周邊行程',
+                cats: {
+                    all: '全部', recommended: '⭐ 推薦', cafe: '咖啡廳', dining: '美食餐廳', malls: '購物中心',
+                    markets: '市場與超市', seven: '7-Eleven', gas: '加油站/EV', transport: '機場', schools: '國際學校',
+                    attractions: '景點玩樂', medical: '診所與藥局', saved: '已收藏'
+                },
+                legend: {
+                    home: '民宿', cafe: '咖啡', dining: '餐廳', malls: '商場',
+                    markets: '市場/超市', seven: '7-11', gas: '加油站', transport: '機場', schools: '國際學校',
+                    attractions: '景點', medical: '醫療'
+                },
+                areas: {
+                    all: '全部區域',
+                    'nong-kwai': 'Nong Kwai · 運河路 · 皇家花園',
+                    'kad-farang': 'Kad Farang · 杭東',
+                    'mae-hia': 'Mae Hia · Makro · Big C',
+                    'airport': '清邁機場 · Central Airport',
+                    'hang-dong-nature': '楠帕 · 沙蒙 · 奧坎峽谷 · 皇家玫瑰園',
+                    'city-nimman': '寧曼路 · MAYA · Central Festival',
+                    'old-city': '古城 · 塔佩門 · 夜市 · 瓦洛洛市場'
+                }
+            },
+            ja: {
+                title: '周辺ガイドマップ · ハンドン（チェンマイ）',
+                subtitle: '宿泊先: 18°42\'15.1"N 98°55\'37.1"E · ピンまたは一覧をクリックして詳細・案内を表示',
+                homeName: '宿泊先（ハウス）',
+                homeCoordsLabel: '座標',
+                openHomeMap: 'Googleマップで宿泊先を開く ↗',
+                btnHome: '宿泊先へ',
+                btnFit: '全体表示',
+                btnCopy: 'プランをコピー',
+                searchPlaceholder: 'カフェ、モール、7-11、GS、学校を検索...',
+                sortLabel: '宿泊先からの距離順',
+                showing: n => `${n} 件を表示中`,
+                empty: '条件に一致する場所がありません。エリアやカテゴリを変更してください。',
+                kmAway: d => `約 ${d} km`,
+                openLabel: '営業:',
+                navigate: 'ナビ',
+                navigateFull: 'Googleマップで案内',
+                save: '保存',
+                saved: '保存済み',
+                toastSaved: 'プランに保存しました',
+                toastRemoved: '保存リストから削除しました',
+                toastCopied: n => `${n} 件をコピーしました`,
+                toastCopyFail: '自動コピーできませんでした',
+                jumpDefault: n => `すべての場所から選択 (${n})...`,
+                planHeader: 'チェンマイ周辺プラン',
+                cats: {
+                    all: 'すべて', recommended: '⭐ おすすめ', cafe: 'カフェ', dining: 'レストラン', malls: 'モール・買い物',
+                    markets: '市場・スーパー', seven: '7-Eleven', gas: 'ガソリンスタンド', transport: '空港', schools: 'インター校',
+                    attractions: '観光スポット', medical: '病院・薬局', saved: '保存済み'
+                },
+                legend: {
+                    home: '宿泊先', cafe: 'カフェ', dining: '食事', malls: 'モール',
+                    markets: '市場', seven: '7-11', gas: '給油', transport: '空港', schools: '学校',
+                    attractions: '観光', medical: '医療'
+                },
+                areas: {
+                    all: 'すべてのエリア',
+                    'nong-kwai': 'ノンクワイ · 運河通り · ロイヤルパーク',
+                    'kad-farang': 'ガートファラン · ハンドン',
+                    'mae-hia': 'メーヒア · Makro · Big C',
+                    'airport': '空港 · セントラルエアポート',
+                    'hang-dong-nature': 'ナムプレー · サムーン · オブカーン · ローズガーデン',
+                    'city-nimman': 'ニマン · MAYA · セントラルフェスティバル',
+                    'old-city': '旧市街 · ターペー門 · ナイトバザール · ワロロット'
+                }
+            },
+            ko: {
+                title: '숙소 주변 지도 · 항동 (치앙마이)',
+                subtitle: '숙소 좌표: 18°42\'15.1"N 98°55\'37.1"E · 핀이나 목록을 클릭해 길찾기',
+                homeName: '숙소 (렌탈 하우스)',
+                homeCoordsLabel: '좌표',
+                openHomeMap: 'Google 지도에서 숙소 열기 ↗',
+                btnHome: '숙소로',
+                btnFit: '전체 보기',
+                btnCopy: '일정 복사',
+                searchPlaceholder: '카페, 쇼핑몰, 세븐일레븐, 주유소, 학교 검색...',
+                sortLabel: '숙소에서 가까운 순',
+                showing: n => `${n}개 장소 표시 중`,
+                empty: '일치하는 장소가 없습니다. 지역이나 카테고리를 변경해 보세요.',
+                kmAway: d => `${d} km 거리`,
+                openLabel: '영업:',
+                navigate: '길찾기',
+                navigateFull: 'Google 지도 길찾기',
+                save: '저장',
+                saved: '저장됨',
+                toastSaved: '일정에 저장했습니다',
+                toastRemoved: '저장 목록에서 삭제했습니다',
+                toastCopied: n => `${n}개 장소를 복사했습니다`,
+                toastCopyFail: '자동 복사할 수 없습니다',
+                jumpDefault: n => `전체 장소 바로가기 (${n})...`,
+                planHeader: '치앙마이 숙소 주변 일정',
+                cats: {
+                    all: '전체', recommended: '⭐ 추천', cafe: '카페', dining: '음식점', malls: '쇼핑몰',
+                    markets: '시장·마트', seven: '7-Eleven', gas: '주유소/EV', transport: '공항', schools: '국제학교',
+                    attractions: '관광지', medical: '병원·약국', saved: '저장됨'
+                },
+                legend: {
+                    home: '숙소', cafe: '카페', dining: '식당', malls: '쇼핑몰',
+                    markets: '시장', seven: '7-11', gas: '주유소', transport: '공항', schools: '국제학교',
+                    attractions: '관광', medical: '의료'
+                },
+                areas: {
+                    all: '모든 지역',
+                    'nong-kwai': '농콰이 · 운하도로 · 로얄파크',
+                    'kad-farang': '깟파랑 · 항동',
+                    'mae-hia': '매히아 · 마크로 · 빅씨',
+                    'airport': '공항 · 센트럴 에어포트',
+                    'hang-dong-nature': '남프래 · 사모응 · 옵칸 · 로얄 로즈 가든',
+                    'city-nimman': '님만 · 마야 · 센트럴 페스티벌',
+                    'old-city': '올드시티 · 타패게이트 · 나이트바자 · 와로롯'
+                }
+            },
+            fr: {
+                title: 'Carte du quartier · Hang Dong (Chiang Mai)',
+                subtitle: 'Maison : 18°42\'15.1"N 98°55\'37.1"E · Cliquez sur un point pour voir et naviguer',
+                homeName: 'Votre maison',
+                homeCoordsLabel: 'Coords',
+                openHomeMap: 'Ouvrir dans Google Maps ↗',
+                btnHome: 'Maison',
+                btnFit: 'Tout voir',
+                btnCopy: 'Copier',
+                searchPlaceholder: 'Rechercher café, centre commercial, 7-Eleven...',
+                sortLabel: 'Trié par distance',
+                showing: n => `${n} lieux affichés`,
+                empty: 'Aucun lieu trouvé. Essayez de changer la zone ou la catégorie.',
+                kmAway: d => `à ${d} km`,
+                openLabel: 'Horaires :',
+                navigate: 'Itinéraire',
+                navigateFull: 'Ouvrir dans Google Maps',
+                save: 'Enregistrer',
+                saved: 'Enregistré',
+                toastSaved: 'Ajouté au programme',
+                toastRemoved: 'Retiré des favoris',
+                toastCopied: n => `${n} lieux copiés`,
+                toastCopyFail: 'Copie automatique impossible',
+                jumpDefault: n => `Aller à un lieu (${n})...`,
+                planHeader: 'Programme Chiang Mai',
+                cats: {
+                    all: 'Tout', recommended: '⭐ Recommandé', cafe: 'Cafés', dining: 'Restaurants', malls: 'Centres commerciaux',
+                    markets: 'Marchés', seven: '7-Eleven', gas: 'Essence/EV', transport: 'Aéroport', schools: 'Écoles intl.',
+                    attractions: 'À visiter', medical: 'Santé', saved: 'Favoris'
+                },
+                legend: {
+                    home: 'Maison', cafe: 'Cafés', dining: 'Resto', malls: 'Malls',
+                    markets: 'Marchés', seven: '7-11', gas: 'Essence', transport: 'Aéroport', schools: 'Écoles',
+                    attractions: 'Visites', medical: 'Santé'
+                },
+                areas: {
+                    all: 'Toutes les zones',
+                    'nong-kwai': 'Nong Kwai · Canal Rd · Royal Park',
+                    'kad-farang': 'Kad Farang · Hang Dong',
+                    'mae-hia': 'Mae Hia · Makro · Big C',
+                    'airport': 'Aéroport · Central Airport',
+                    'city-nimman': 'Nimman · MAYA · Central Festival'
+                }
+            },
+            de: {
+                title: 'Umgebungskarte · Hang Dong (Chiang Mai)',
+                subtitle: 'Unterkunft: 18°42\'15.1"N 98°55\'37.1"E · Für Details & Route anklicken',
+                homeName: 'Ihre Unterkunft',
+                homeCoordsLabel: 'Koord.',
+                openHomeMap: 'In Google Maps öffnen ↗',
+                btnHome: 'Unterkunft',
+                btnFit: 'Alle zeigen',
+                btnCopy: 'Plan kopieren',
+                searchPlaceholder: 'Café, Einkaufszentrum, 7-Eleven, Tankstelle...',
+                sortLabel: 'Nach Entfernung sortiert',
+                showing: n => `${n} Orte angezeigt`,
+                empty: 'Keine Orte gefunden. Bitte Filter oder Suche anpassen.',
+                kmAway: d => `${d} km entfernt`,
+                openLabel: 'Öffnungszeiten:',
+                navigate: 'Route',
+                navigateFull: 'In Google Maps öffnen',
+                save: 'Speichern',
+                saved: 'Gespeichert',
+                toastSaved: 'Zum Plan hinzugefügt',
+                toastRemoved: 'Aus Favoriten entfernt',
+                toastCopied: n => `${n} Orte kopiert`,
+                toastCopyFail: 'Automatisches Kopieren fehlgeschlagen',
+                jumpDefault: n => `Alle Orte auswählen (${n})...`,
+                planHeader: 'Chiang Mai Gästeplan',
+                cats: {
+                    all: 'Alle', recommended: '⭐ Empfohlen', cafe: 'Cafés', dining: 'Restaurants', malls: 'Einkaufszentren',
+                    markets: 'Märkte', seven: '7-Eleven', gas: 'Tankstelle/EV', transport: 'Flughafen', schools: 'Internat. Schulen',
+                    attractions: 'Sehenswertes', medical: 'Arzt & Apotheke', saved: 'Gespeichert'
+                },
+                legend: {
+                    home: 'Haus', cafe: 'Cafés', dining: 'Essen', malls: 'Malls',
+                    markets: 'Märkte', seven: '7-11', gas: 'Tanken', transport: 'Flughafen', schools: 'Schulen',
+                    attractions: 'Ausflüge', medical: 'Medizin'
+                },
+                areas: {
+                    all: 'Alle Gebiete',
+                    'nong-kwai': 'Nong Kwai · Canal Rd · Royal Park',
+                    'kad-farang': 'Kad Farang · Hang Dong',
+                    'mae-hia': 'Mae Hia · Makro · Big C',
+                    'airport': 'Flughafen · Central Airport',
+                    'city-nimman': 'Nimman · MAYA · Central Festival'
+                }
+            },
+            ru: {
+                title: 'Карта района · Хан-Донг (Чиангмай)',
+                subtitle: 'Дом: 18°42\'15.1"N 98°55\'37.1"E · Нажмите на метку или карточку для маршрута',
+                homeName: 'Ваш дом',
+                homeCoordsLabel: 'Коорд.',
+                openHomeMap: 'Открыть дом в Google Картах ↗',
+                btnHome: 'К дому',
+                btnFit: 'Показать все',
+                btnCopy: 'Копировать',
+                searchPlaceholder: 'Поиск кафе, ТЦ, 7-Eleven, АЗС, школ...',
+                sortLabel: 'По удаленности от дома',
+                showing: n => `Показано мест: ${n}`,
+                empty: 'Места не найдены. Попробуйте изменить район или категорию.',
+                kmAway: d => `${d} км от дома`,
+                openLabel: 'Часы:',
+                navigate: 'Маршрут',
+                navigateFull: 'Открыть в Google Картах',
+                save: 'Сохранить',
+                saved: 'Сохранено',
+                toastSaved: 'Добавлено в план',
+                toastRemoved: 'Удалено из избранного',
+                toastCopied: n => `Скопировано мест: ${n}`,
+                toastCopyFail: 'Не удалось скопировать',
+                jumpDefault: n => `Выбрать любое место (${n})...`,
+                planHeader: 'План поездки по Чиангмаю',
+                cats: {
+                    all: 'Все', recommended: '⭐ Рекомендуем', cafe: 'Кафе', dining: 'Рестораны', malls: 'ТЦ и шопинг',
+                    markets: 'Рынки', seven: '7-Eleven', gas: 'АЗС/EV', transport: 'Аэропорт', schools: 'Межд. школы',
+                    attractions: 'Места', medical: 'Клиники и аптеки', saved: 'Избранное'
+                },
+                legend: {
+                    home: 'Дом', cafe: 'Кафе', dining: 'Еда', malls: 'ТЦ',
+                    markets: 'Рынки', seven: '7-11', gas: 'АЗС', transport: 'Аэропорт', schools: 'Школы',
+                    attractions: 'Досуг', medical: 'Медицина'
+                },
+                areas: {
+                    all: 'Все районы',
+                    'nong-kwai': 'Нонг Квай · Канал-роуд · Роял Парк',
+                    'kad-farang': 'Кад Фаранг · Хан-Донг',
+                    'mae-hia': 'Мэ Хиа · Makro · Big C',
+                    'airport': 'Аэропорт · Central Airport',
+                    'hang-dong-nature': 'Нам Пхрэ · Самоенг · Об Кхан · Розарий',
+                    'city-nimman': 'Нимман · MAYA · Central Festival',
+                    'old-city': 'Старый город · Тха Пхэ · Ночной базар · Варорот'
+                }
+            },
+            es: {
+                title: 'Mapa del vecindario · Hang Dong (Chiang Mai)',
+                subtitle: 'Casa: 18°42\'15.1"N 98°55\'37.1"E · Toca un pin o tarjeta para ver detalles y ruta',
+                homeName: 'Tu casa',
+                homeCoordsLabel: 'Coords',
+                openHomeMap: 'Abrir casa en Google Maps ↗',
+                btnHome: 'Casa',
+                btnFit: 'Ver todo',
+                btnCopy: 'Copiar plan',
+                searchPlaceholder: 'Buscar cafés, centros comerciales, 7-Eleven...',
+                sortLabel: 'Ordenado por distancia',
+                showing: n => `Mostrando ${n} lugares`,
+                empty: 'No hay lugares que coincidan. Prueba otra zona o categoría.',
+                kmAway: d => `a ${d} km`,
+                openLabel: 'Horario:',
+                navigate: 'Cómo llegar',
+                navigateFull: 'Abrir en Google Maps',
+                save: 'Guardar',
+                saved: 'Guardado',
+                toastSaved: 'Guardado en tu plan',
+                toastRemoved: 'Eliminado de guardados',
+                toastCopied: n => `${n} lugares copiados`,
+                toastCopyFail: 'No se pudo copiar automáticamente',
+                jumpDefault: n => `Ir a un lugar (${n})...`,
+                planHeader: 'Plan de visita Chiang Mai',
+                cats: {
+                    all: 'Todo', recommended: '⭐ Recomendado', cafe: 'Cafés', dining: 'Restaurantes', malls: 'Centros comerciales',
+                    markets: 'Mercados', seven: '7-Eleven', gas: 'Gasolinera/EV', transport: 'Aeropuerto', schools: 'Escuelas intl.',
+                    attractions: 'Atracciones', medical: 'Clínicas y farmacia', saved: 'Guardados'
+                },
+                legend: {
+                    home: 'Casa', cafe: 'Cafés', dining: 'Comida', malls: 'Malls',
+                    markets: 'Mercados', seven: '7-11', gas: 'Gas', transport: 'Aeropuerto', schools: 'Escuelas',
+                    attractions: 'Turismo', medical: 'Salud'
+                },
+                areas: {
+                    all: 'Todas las zonas',
+                    'nong-kwai': 'Nong Kwai · Canal Rd · Royal Park',
+                    'kad-farang': 'Kad Farang · Hang Dong',
+                    'mae-hia': 'Mae Hia · Makro · Big C',
+                    'airport': 'Aeropuerto · Central Airport',
+                    'city-nimman': 'Nimman · MAYA · Central Festival'
+                }
+            }
+        };
+
+        const AREAS = ['all', 'nong-kwai', 'kad-farang', 'mae-hia', 'hang-dong-nature', 'airport', 'city-nimman', 'old-city'];
+        const PLACE_AREA_MAP = {
+            'kad-farang': 'kad-farang',
+            'rimping-kad-farang': 'kad-farang',
+            'kad-welcome': 'kad-farang',
+            'krua-petch-lanna': 'kad-farang',
+            'pharma-one': 'kad-farang',
+            'starbucks-kad-farang': 'kad-farang',
+            'wine-connection-kad-farang': 'kad-farang',
+            'kfc-kad-farang': 'kad-farang',
+            'mcdonalds-kad-farang': 'kad-farang',
+            'premium-outlet-cm': 'kad-farang',
+            'hang-dong-market': 'kad-farang',
+            'suandok-hangdong-clinic': 'kad-farang',
+            'lanna-intl-school': 'kad-farang',
+            'panyaden-intl-school': 'nong-kwai',
+            'krua-dussadee': 'nong-kwai',
+            'extraction-rajapruek': 'nong-kwai',
+            'grand-canyon-water-park': 'hang-dong-nature',
+            'night-safari': 'nong-kwai',
+            'royal-park-rajapruek': 'nong-kwai',
+            'wat-doi-kham': 'nong-kwai',
+            '711-ton-kwaen': 'nong-kwai',
+            '711-rajapruek': 'nong-kwai',
+            'pt-maxcamp-hang-dong': 'mae-hia',
+            'ptt-mae-hia': 'mae-hia',
+            'shell-mae-hia': 'mae-hia',
+            'mae-hia-market': 'mae-hia',
+            'life-xpress-cm': 'mae-hia',
+            'makro-hang-dong': 'mae-hia',
+            'bigc-place-hang-dong': 'mae-hia',
+            'central-airport': 'airport',
+            'cnx-airport': 'airport',
+            'central-festival': 'city-nimman',
+            'maya-shopping': 'city-nimman',
+            'one-nimman': 'city-nimman',
+            'wat-ton-kwaen': 'nong-kwai',
+            'baan-tawai': 'kad-farang',
+            'jungle-de-cafe-hang-dong': 'kad-farang',
+            'ob-khan-national-park': 'hang-dong-nature',
+            'royal-rose-garden': 'hang-dong-nature',
+            'nimman-road': 'city-nimman',
+            'tha-phae-gate': 'old-city',
+            'tha-phae-walking-street': 'old-city',
+            'chiang-mai-night-bazaar': 'old-city',
+            'kad-luang-warorot': 'old-city',
+            '711-khong-khao': 'kad-farang',
+            '711-ban-waen': 'kad-farang',
+            '711-baan-tawai': 'kad-farang',
+            '711-kwanwieng': 'mae-hia',
+            '711-ban-boe': 'mae-hia',
+            '711-star-ave5': 'mae-hia',
+            '711-mae-khak': 'kad-farang',
+            '711-tong-kai-nuea': 'nong-kwai',
+            '711-cfa': 'kad-farang',
+            '711-mae-hia-3': 'mae-hia',
+            '711-pa-hiang': 'kad-farang',
+            'ptt-hang-dong': 'kad-farang',
+            'ptt-cm-hang-dong': 'mae-hia',
+            'pt-mae-hia-ev': 'mae-hia',
+            'bangchak-mae-hia': 'mae-hia'
+        };
+
+        const PLACE_EN = {
+            'kad-farang': { name: 'Kad Farang Village', desc: 'Lanna-style community mall with Starbucks, restaurants, spa & evening markets.' },
+            'rimping-kad-farang': { name: 'Rimping Supermarket (Kad Farang)', desc: 'Fresh produce, meats, bakery, wine & imported groceries.' },
+            'kad-welcome': { name: 'Kad Welcome Food Court', desc: 'Ready-to-eat Northern Thai food, Khao Soi & local dishes.' },
+            'krua-petch-lanna': { name: 'Krua Petch Lanna Restaurant', desc: 'Air-conditioned authentic Northern Thai cuisine at Kad Farang.' },
+            'pharma-one': { name: 'PharmaONE Pharmacy', desc: 'Pharmacy inside Kad Farang Village with common medicines & skincare.' },
+            'hang-dong-market': { name: 'Hang Dong Municipal Fresh Market', desc: 'Large local market for fresh vegetables, fruit & Thai curry pastes.' },
+            'krua-dussadee': { name: 'Krua Dussadee (Southern Thai)', desc: 'Shaded garden eatery serving flavorful Southern Thai rice & curry.' },
+            'extraction-rajapruek': { name: 'The Extraction Cafe', desc: 'Cozy cafe near Royal Park Rajapruek with coffee & brunch.' },
+            'grand-canyon-water-park': { name: 'Grand Canyon Water Park Chiang Mai', desc: 'Floating water park in a red-cliff quarry with slides, kayaking, zipline & kids zone.' },
+            'night-safari': { name: 'Chiang Mai Night Safari', desc: 'Open zoo & evening tram ride, great for families and kids.' },
+            'royal-park-rajapruek': { name: 'Royal Park Rajapruek', desc: 'Botanical garden, Ho Kham Luang pavilion & bike/tram tours.' },
+            'wat-doi-kham': { name: 'Wat Phra That Doi Kham', desc: 'Hilltop temple with panoramic views of Chiang Mai.' },
+            'suandok-hangdong-clinic': { name: 'Suandok Hang Dong Medical Clinic', desc: 'General medical clinic near Big C Hang Dong 2 (Tel 090-892-4180).' },
+            'starbucks-kad-farang': { name: 'Starbucks Kad Farang Village', desc: 'Lanna-architecture Starbucks, great for coffee & remote work.' },
+            'wine-connection-kad-farang': { name: 'Wine Connection (Kad Farang)', desc: 'European dining, pizza, steak, pasta & wine shop (Unit K31-32).' },
+            'kfc-kad-farang': { name: 'KFC Kad Farang', desc: 'Quick fried chicken meals for dine-in or takeaway.' },
+            'mcdonalds-kad-farang': { name: 'McDonald’s Kad Farang (Drive-Thru)', desc: 'Open early till late with Drive-Thru at Kad Farang.' },
+            'premium-outlet-cm': { name: 'Premium Outlet Chiang Mai', desc: 'Sportswear, fashion & outlet brand stores next to Kad Farang.' },
+            '711-ton-kwaen': { name: '7-Eleven Ban Ton Kwaen (Canal Rd)', desc: '24/7 convenience store nearest to the house on Canal Road.' },
+            '711-rajapruek': { name: '7-Eleven Rajapruek Rd (Canal Rd)', desc: '24/7 convenience store on Rajapruek – Canal Road junction.' },
+            'pt-maxcamp-hang-dong': { name: 'PT MaxCamp Gas + EV Station', desc: '24/7 fuel, EV charging, Punthai Coffee & Max Mart.' },
+            'ptt-mae-hia': { name: 'PTT Station Mae Hia (Canal Rd)', desc: '24/7 gas station on Canal Rd with Café Amazon, 7-Eleven & ATM.' },
+            'shell-mae-hia': { name: 'Shell Station Mae Hia (Hang Dong Rd)', desc: '24/7 Shell gas station near Big C Mae Hia & Makro.' },
+            'mae-hia-market': { name: 'Mae Hia Fresh Market (Canal Rd)', desc: 'Popular local market on Canal Rd for Sai Oua, fresh fruit & local food.' },
+            'life-xpress-cm': { name: 'Life Xpress (IKEA / Decathlon)', desc: 'Lifestyle hub in front of Makro Hang Dong with IKEA, Decathlon & 7-Eleven.' },
+            'makro-hang-dong': { name: 'Makro Chiang Mai 2 (Hang Dong)', desc: 'Wholesale & bulk groceries, fresh meat, seafood & drinks.' },
+            'bigc-place-hang-dong': { name: 'Big C Place Hang Dong (Mae Hia)', desc: 'Hypermarket & shopping center with dining, banks & evening market.' },
+            'central-airport': { name: 'Central Chiangmai Airport', desc: 'Major shopping mall near the airport with Kad Luang indoor market & cinema.' },
+            'central-festival': { name: 'Central Chiangmai (Central Festival)', desc: 'Largest shopping mall in Northern Thailand with IMAX & Tops Food Hall.' },
+            'maya-shopping': { name: 'MAYA Lifestyle Shopping Center', desc: 'Iconic Nimman mall with cinema, Rimping B1, 24h CAMP & rooftop view.' },
+            'one-nimman': { name: 'One Nimman', desc: 'Brick-built lifestyle mall in Nimman with boutiques, cafes & night market.' },
+            'cnx-airport': { name: 'Chiang Mai International Airport (CNX)', desc: 'International airport, ~15–25 mins drive from the house.' },
+            'lanna-intl-school': { name: 'Lanna International School (Hang Dong)', desc: 'British curriculum (IGCSE / A-Level) international school in Ban Waen.' },
+            'panyaden-intl-school': { name: 'Panyaden International School', desc: 'Eco-friendly bamboo campus (IB curriculum) very close to the house.' },
+            'wat-ton-kwaen': { name: 'Wat Ton Kwaen (Wat Intharawat)', desc: 'Classic 19th-century Lanna wooden temple very close to the house, popular for traditional photos.' },
+            'baan-tawai': { name: 'Baan Tawai Handicraft Village', desc: 'Famous Thai woodcarving & home decor village in Hang Dong.' },
+            'jungle-de-cafe-hang-dong': { name: 'Jungle De Cafe (Baan Tawai / Buffalo Island)', desc: 'Scenic garden & rice-field cafe in Hang Dong with great coffee & desserts.' },
+            'ob-khan-national-park': { name: 'Ob Khan National Park', desc: 'Limestone canyon river trail, picnic spots & cool nature escape (free entry).' },
+            'royal-rose-garden': { name: 'Royal Rose Garden (Thung Roeng)', desc: 'English-style rose garden in the hills with rose tea & Royal Project cafe.' },
+            'nimman-road': { name: 'Nimmanhaemin Road (Nimman)', desc: 'Trendy Chiang Mai district packed with specialty cafes, restaurants & boutiques.' },
+            'tha-phae-gate': { name: 'Tha Phae Gate', desc: 'Iconic brick gate of Chiang Mai Old City & starting point of the Sunday market.' },
+            'tha-phae-walking-street': { name: 'Tha Phae Sunday Walking Street', desc: 'Chiang Mai’s largest Sunday evening market for local crafts & street food.' },
+            'chiang-mai-night-bazaar': { name: 'Chiang Mai Night Bazaar', desc: 'Nightly street market on Chang Klan Rd for souvenirs, street food & live music.' },
+            'kad-luang-warorot': { name: 'Warorot Market (Kad Luang)', desc: 'Historic 3-story local market for Sai Ua, dried fruit, flowers & souvenirs.' },
+            '711-khong-khao': { name: '7-Eleven Ban Khong Khao (09308)', desc: 'Standalone 24/7 7-Eleven closest to the house in Ban Waen (not in a gas station).' },
+            '711-ban-waen': { name: '7-Eleven Ban Waen (09266)', desc: 'Standalone 24/7 7-Eleven in Ban Waen, ~1 km from the house.' },
+            '711-baan-tawai': { name: '7-Eleven Baan Tawai', desc: 'Large standalone 24/7 7-Eleven near Baan Tawai Handicraft Village.' },
+            '711-kwanwieng': { name: '7-Eleven Kwan Wieng (09209)', desc: 'Standalone 24/7 7-Eleven in front of Kwan Wieng Village on Outer Ring Rd.' },
+            '711-ban-boe': { name: '7-Eleven Ban Boe (14779)', desc: 'Standalone 24/7 7-Eleven on Outer Ring Rd (San Phak Wan).' },
+            '711-star-ave5': { name: '7-Eleven Star Avenue 5 (13053)', desc: 'Standalone 24/7 7-Eleven at Star Avenue 5 Hang Dong with parking.' },
+            '711-mae-khak': { name: '7-Eleven Ban Mae Khak (16260)', desc: 'Standalone 24/7 7-Eleven on Chiang Mai–Hang Dong Rd.' },
+            '711-tong-kai-nuea': { name: '7-Eleven Ban Tong Kai Nuea (15059)', desc: 'Standalone 24/7 7-Eleven in Mae Hia – Nong Kwai area.' },
+            '711-cfa': { name: '7-Eleven CFA Chiang Mai', desc: 'Standalone 24/7 7-Eleven in San Phak Wan area.' },
+            '711-mae-hia-3': { name: '7-Eleven Mae Hia 3 (06181)', desc: 'Standalone 24/7 7-Eleven on Middle Ring Rd (Somphot 700 Pi).' },
+            '711-pa-hiang': { name: '7-Eleven Ban Pa Hiang (Hang Dong)', desc: 'Standalone 24/7 7-Eleven on Chiang Mai–Hot Rd in Hang Dong.' },
+            'ptt-hang-dong': { name: 'PTT Station Hang Dong (EV PluZ)', desc: '24/7 PTT gas station with EV Station PluZ charger on Hang Dong Rd.' },
+            'ptt-cm-hang-dong': { name: 'PTT Station Chiang Mai–Hang Dong', desc: '24/7 PTT gas station on Chiang Mai–Hang Dong Rd in Mae Hia.' },
+            'pt-mae-hia-ev': { name: 'PT Station Chiang Mai (Gas + EV)', desc: '24/7 PT gas station with EV charging in Mae Hia.' },
+            'bangchak-mae-hia': { name: 'Bangchak Station Mae Hia', desc: '24/7 Bangchak gas station on Middle Ring Rd in Mae Hia.' }
+        };
+
+        const HOME = {
+            name: 'บ้านพักของคุณ',
+            coords: [18.704194, 98.926972],
+            dms: '18°42\'15.1"N 98°55\'37.1"E',
+            mapUrl: 'https://maps.google.com/maps?q=18.704194,98.926972'
+        };
+
+        const CATEGORIES = [
+            { id: 'all', label: 'ทั้งหมด', color: '#14241E' },
+            { id: 'recommended', label: '⭐ แนะนำ', color: '#B45309' },
+            { id: 'cafe', label: 'คาเฟ่', color: '#0F766E' },
+            { id: 'dining', label: 'ร้านอาหาร', color: '#D97706' },
+            { id: 'malls', label: 'ห้างและช้อปปิ้ง', color: '#0284C7' },
+            { id: 'markets', label: 'ตลาดและซูเปอร์', color: '#2563EB' },
+            { id: 'seven', label: '7-Eleven', color: '#16A34A' },
+            { id: 'gas', label: 'ปั๊มน้ำมัน/EV', color: '#EA580C' },
+            { id: 'transport', label: 'สนามบิน', color: '#475569' },
+            { id: 'schools', label: 'โรงเรียนนานาชาติ', color: '#059669' },
+            { id: 'attractions', label: 'ที่เที่ยว', color: '#7C3AED' },
+            { id: 'medical', label: 'คลินิกและร้านยา', color: '#DC2626' },
+            { id: 'saved', label: 'ที่บันทึกไว้', color: '#2B6A5B' }
+        ];
+
+        const PLACES = [
+            {
+                id: 'kad-farang',
+                name: 'กาดฝรั่งวิลเลจ (Kad Farang)',
+                category: 'markets',
+                coords: [18.701062, 98.931188],
+                hours: '07:00–21:00 น.',
+                rating: '4.4 (3,130)',
+                price: 'คอมมูนิตี้มอลล์',
+                highlights: 'รวม Starbucks, ร้านอาหาร, ร้านนวด/สปา และตลาดนัดเย็นวันพุธกับเสาร์–อาทิตย์',
+                mapUrl: 'https://maps.google.com/maps?cid=7806973140393541071'
+            },
+            {
+                id: 'rimping-kad-farang',
+                name: 'Rimping Supermarket กาดฝรั่ง',
+                category: 'markets',
+                coords: [18.7013, 98.9315],
+                hours: '08:00–21:00 น.',
+                rating: '4.5 (581)',
+                price: 'ซูเปอร์มาร์เก็ต',
+                highlights: 'ผักผลไม้สด เนื้อสัตว์ เบเกอรี่ ไวน์ และสินค้านำเข้าสำหรับทำอาหารในบ้านพัก',
+                mapUrl: 'https://maps.google.com/maps?cid=15260043593610800313'
+            },
+            {
+                id: 'kad-welcome',
+                name: 'กาดวันค่ำ (KAD WELCOME)',
+                category: 'markets',
+                coords: [18.7011, 98.9312],
+                hours: '09:00–20:00 น. (พุธ 20:30)',
+                rating: '4.4 (394)',
+                price: '50–150 ฿',
+                highlights: 'โซนอาหารปรุงสำเร็จ ข้าวซอย ไส้อั่ว อาหารเหนือพร้อมทาน ราคามาตรฐาน',
+                mapUrl: 'https://maps.google.com/maps?cid=12818447934485566489'
+            },
+            {
+                id: 'krua-petch-lanna',
+                name: 'ครัวเพชรล้านนา',
+                category: 'dining',
+                coords: [18.7009, 98.9310],
+                hours: '10:30–21:00 น.',
+                rating: '4.7 (246)',
+                price: '200–400 ฿',
+                highlights: 'อาหารพื้นเมืองล้านนาแท้ในห้องแอร์ที่กาดฝรั่ง เมนูเด่น ข้าวซอยผัดแห้ง แกงฮังเล น้ำพริกหนุ่ม',
+                mapUrl: 'https://maps.google.com/maps?cid=12413437232171258633'
+            },
+            {
+                id: 'pharma-one',
+                name: 'ร้านยา ฟาร์ม่าวัน (PharmaONE)',
+                category: 'medical',
+                coords: [18.7012, 98.9308],
+                hours: '09:00–21:00 น.',
+                rating: '4.6 (20)',
+                price: 'ร้านขายยา',
+                highlights: 'ตั้งอยู่ในกาดฝรั่งวิลเลจ จอดรถสะดวก มียาสามัญและเวชสำอางครบครัน',
+                mapUrl: 'https://maps.google.com/maps?cid=17120116206379073459'
+            },
+            {
+                id: 'hang-dong-market',
+                name: 'ตลาดสดเทศบาลตำบลหางดง',
+                category: 'markets',
+                coords: [18.689437, 98.921063],
+                hours: '03:00–20:00 น.',
+                rating: '4.2 (1,786)',
+                price: 'ตลาดสด',
+                highlights: 'ตลาดท้องถิ่นขนาดใหญ่ ผักพื้นบ้าน ผลไม้ตามฤดูกาล พริกแกงสด และกับข้าวราคาย่อมเยา',
+                mapUrl: 'https://maps.google.com/maps?cid=10175924201276335199'
+            },
+            {
+                id: 'krua-dussadee',
+                name: 'ครัวดุษฏี ข้าวแกงปักษ์ใต้',
+                category: 'dining',
+                coords: [18.728312, 98.928313],
+                hours: '08:00–15:00 น. (ปิดอาทิตย์)',
+                rating: '4.6 (102)',
+                price: '100–200 ฿',
+                highlights: 'อาหารใต้ร่มรื่นรสกลมกล่อมไม่เผ็ดจัด เมนูแนะนำ ปลาทอดสมุนไพร',
+                mapUrl: 'https://maps.google.com/maps?cid=2450285311658100912'
+            },
+            {
+                id: 'extraction-rajapruek',
+                name: 'The Extraction พืชสวนโลก',
+                category: 'cafe',
+                coords: [18.729062, 98.911438],
+                hours: '08:00–17:00 น.',
+                rating: '4.7 (147)',
+                price: '100–200 ฿',
+                highlights: 'คาเฟ่ร่มรื่นข้างอุทยานหลวงราชพฤกษ์ มีอิงลิชมัฟฟิน อะโวคาโดไข่ดาว และกาแฟราคาดี',
+                mapUrl: 'https://maps.google.com/maps?cid=9920038067784905469'
+            },
+            {
+                id: 'grand-canyon-water-park',
+                name: 'สวนน้ำแกรนด์แคนยอน (Grand Canyon Water Park)',
+                category: 'attractions',
+                recommended: true,
+                coords: [18.696169, 98.891717],
+                hours: '09:00–18:00 น.',
+                rating: '4.4 (5,285)',
+                price: 'ค่าเข้าตามแพ็กเกจ',
+                highlights: 'สวนน้ำเป่าลมกลางหุบผาดินแดง มีซิปไลน์ คายัค สไลเดอร์ และโซนเด็ก เล่นได้ทั้งครอบครัว',
+                mapUrl: 'https://maps.google.com/maps?cid=3649004428173663549'
+            },
+            {
+                id: 'night-safari',
+                name: 'เชียงใหม่ไนท์ซาฟารี (Chiang Mai Night Safari)',
+                category: 'attractions',
+                recommended: true,
+                coords: [18.7326, 98.9178],
+                hours: '11:00–22:00 น.',
+                rating: '4.4 (12,154)',
+                price: 'ค่าเข้าชมตามโซน',
+                highlights: 'สวนสัตว์เปิดและนั่งรถรางชมสัตว์ยามค่ำ พร้อมการแสดง เหมาะมากสำหรับครอบครัวและเด็ก',
+                mapUrl: 'https://maps.google.com/maps?cid=14605104042664523802'
+            },
+            {
+                id: 'royal-park-rajapruek',
+                name: 'อุทยานหลวงราชพฤกษ์',
+                category: 'attractions',
+                coords: [18.752810, 98.922478],
+                hours: '08:00–18:00 น.',
+                rating: '4.6 (8,451)',
+                price: 'สวนพฤกษศาสตร์',
+                highlights: 'หอคำหลวง สวนดอกไม้เมืองหนาวนานาชาติ เช่าจักรยานหรือนั่งรถรางชมสวนได้',
+                mapUrl: 'https://maps.google.com/maps?cid=17926115396294441207'
+            },
+            {
+                id: 'wat-doi-kham',
+                name: 'วัดพระธาตุดอยคำ',
+                category: 'attractions',
+                coords: [18.7595, 98.9187],
+                hours: '06:00–18:00 น.',
+                rating: '4.8',
+                price: 'เข้าชมฟรี',
+                highlights: 'วัดเก่าแก่บนยอดเขา จุดชมวิวเมืองเชียงใหม่และสักการะหลวงพ่อทันใจ',
+                mapUrl: 'https://maps.google.com/maps?q=18.7595,98.9187'
+            },
+            {
+                id: 'suandok-hangdong-clinic',
+                name: 'คลินิกสวนดอกการแพทย์ (น.พ.เพทาย)',
+                category: 'medical',
+                coords: [18.657312, 98.907313],
+                hours: 'จ–ศ 08:00–10:30, อา 08:00–12:00',
+                rating: '3.7 (22)',
+                price: 'คลินิกเวชกรรม',
+                highlights: 'ตรวจรักษาโรคทั่วไปใกล้บิ๊กซีหางดง 2 โทร 090-892-4180',
+                mapUrl: 'https://maps.google.com/maps?cid=16952970465608515083'
+            },
+            {
+                id: 'starbucks-kad-farang',
+                name: 'Starbucks กาดฝรั่งวิลเลจ',
+                category: 'cafe',
+                coords: [18.7012, 98.9314],
+                hours: 'จ–พฤ 07:00–20:00, ศ–อา 07:00–21:00 น.',
+                rating: '4.5 (614)',
+                price: '120–250 ฿',
+                highlights: 'สาขาในกาดฝรั่งวิลเลจ บรรยากาศล้านนา นั่งทำงานหรือแวะซื้อกาแฟก่อนออกทริปสะดวก',
+                mapUrl: 'https://maps.google.com/maps?cid=14574279734157423508'
+            },
+            {
+                id: 'wine-connection-kad-farang',
+                name: 'Wine Connection กาดฝรั่ง',
+                category: 'dining',
+                coords: [18.7008, 98.9315],
+                hours: '11:00–22:00 น.',
+                rating: '4.3 (458)',
+                price: '400–600 ฿',
+                highlights: 'ร้านอาหารยุโรป พิซซ่า สเต็ก พาสต้า และโซนไวน์ในกาดฝรั่งวิลเลจ ยูนิต K31-32',
+                mapUrl: 'https://maps.google.com/maps?cid=16440143187697685918'
+            },
+            {
+                id: 'kfc-kad-farang',
+                name: 'KFC กาดฝรั่งหางดง',
+                category: 'dining',
+                coords: [18.7009, 98.9306],
+                hours: '10:00–21:00 น.',
+                rating: '3.9 (205)',
+                price: '100–250 ฿',
+                highlights: 'ไก่ทอดและชุดอาหารจานด่วนในกาดฝรั่งวิลเลจ สั่งกลับบ้านหรือนั่งทานในร้านได้สะดวก',
+                mapUrl: 'https://maps.google.com/maps?cid=9494914729066976937'
+            },
+            {
+                id: 'mcdonalds-kad-farang',
+                name: 'McDonald’s กาดฝรั่ง (Drive-Thru)',
+                category: 'dining',
+                coords: [18.700688, 98.931078],
+                hours: '07:00–23:00 น.',
+                rating: '4.2 (433)',
+                price: '100–250 ฿',
+                highlights: 'เปิดตั้งแต่เช้าถึงดึก มีบริการ Drive-Thru หน้ากาดฝรั่งวิลเลจ เหมาะสำหรับมื้อเร่งด่วน',
+                mapUrl: 'https://maps.google.com/maps?cid=9475676010586853352'
+            },
+            {
+                id: 'premium-outlet-cm',
+                name: 'พรีเมี่ยมเอาท์เล็ท เชียงใหม่ (Premium Outlet)',
+                category: 'malls',
+                coords: [18.700030, 98.930663],
+                hours: '10:00–19:00 น.',
+                rating: '3.9 (1,486)',
+                price: 'เอาท์เล็ท',
+                highlights: 'ศูนย์รวมเสื้อผ้า รองเท้ากีฬา และแบรนด์เอาท์เล็ทลดราคา อยู่ติดกาดฝรั่งวิลเลจ',
+                mapUrl: 'https://maps.google.com/maps?cid=1181288085688869866'
+            },
+            {
+                id: '711-ton-kwaen',
+                name: '7-Eleven บ้านต้นเกว๋น (ฝั่งคันคลอง)',
+                category: 'seven',
+                coords: [18.724788, 98.923359],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '3.9 (34)',
+                price: 'ร้านสะดวกซื้อ',
+                highlights: '7-Eleven ใกล้บ้านพักฝั่งถนนเลียบคันคลองชลประทาน (รหัส 05463) แวะซื้อของใช้ได้ตลอด 24 ชม.',
+                mapUrl: 'https://maps.google.com/maps?cid=13481984185667175519'
+            },
+            {
+                id: '711-rajapruek',
+                name: '7-Eleven ถนนราชพฤกษ์ (ฝั่งคันคลอง)',
+                category: 'seven',
+                coords: [18.733162, 98.939578],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '3.1 (19)',
+                price: 'ร้านสะดวกซื้อ',
+                highlights: '7-Eleven บนถนนราชพฤกษ์เชื่อมคันคลอง (รหัส 15060) สะดวกเวลาเดินทางเข้าเมืองหรือไปพืชสวนโลก',
+                mapUrl: 'https://maps.google.com/maps?cid=16904160443078212884'
+            },
+            {
+                id: 'pt-maxcamp-hang-dong',
+                name: 'ปั๊ม PT MaxCamp หางดง (น้ำมัน + EV)',
+                category: 'gas',
+                coords: [18.721312, 98.951297],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.2 (224)',
+                price: 'ปั๊มน้ำมัน/EV',
+                highlights: 'มีทั้งหัวจ่ายน้ำมัน จุดชาร์จรถไฟฟ้า EV ร้านกาแฟพันธุ์ไทย และ Max Mart',
+                mapUrl: 'https://maps.google.com/maps?cid=16456779243301163994'
+            },
+            {
+                id: 'ptt-mae-hia',
+                name: 'ปั๊ม ปตท. แม่เหียะ (ริมคลองชลประทาน)',
+                category: 'gas',
+                coords: [18.742339, 98.937204],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '3.8 (354)',
+                price: 'ปั๊มน้ำมัน',
+                highlights: 'ปั๊ม ปตท. ริมถนนเลียบคันคลองชลประทาน มี Café Amazon, 7-Eleven และตู้ ATM ครบ',
+                mapUrl: 'https://maps.google.com/maps?cid=14026608188127414462'
+            },
+            {
+                id: 'shell-mae-hia',
+                name: 'ปั๊มเชลล์ แม่เหียะ (ถ.เชียงใหม่-หางดง)',
+                category: 'gas',
+                coords: [18.745836, 98.960726],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.0 (193)',
+                price: 'ปั๊มน้ำมัน',
+                highlights: 'ปั๊มเชลล์บนถนนเชียงใหม่–หางดง ใกล้บิ๊กซีแม่เหียะและแม็คโคร',
+                mapUrl: 'https://maps.google.com/maps?cid=11536793006209646206'
+            },
+            {
+                id: 'mae-hia-market',
+                name: 'ตลาดสดแม่เหียะ (ริมคันคลอง)',
+                category: 'markets',
+                coords: [18.747727, 98.941699],
+                hours: 'เปิด 24 ชม. (คึกคัก 06:00–19:00 น.)',
+                rating: '4.2 (6,065)',
+                price: 'ตลาดสด/ของฝาก',
+                highlights: 'ตลาดสดขนาดใหญ่ริมถนนคันคลองชลประทาน จอดรถง่าย เด่นเรื่องไส้อั่ว น้ำพริกหนุ่ม แคบหมู และผักผลไม้',
+                mapUrl: 'https://maps.google.com/maps?cid=5438583535462596353'
+            },
+            {
+                id: 'life-xpress-cm',
+                name: 'Life Xpress เชียงใหม่ (IKEA / Decathlon)',
+                category: 'malls',
+                coords: [18.741070, 98.958316],
+                hours: '09:00–21:00 น.',
+                rating: '5.0 (2)',
+                price: 'ไลฟ์สไตล์มอลล์',
+                highlights: 'โครงการใหม่หน้าแม็คโครหางดง รวม IKEA เชียงใหม่, Decathlon, 7-Eleven, TRUE และ Café Amazon',
+                mapUrl: 'https://maps.google.com/maps?cid=16170549263887678734'
+            },
+            {
+                id: 'makro-hang-dong',
+                name: 'แม็คโคร เชียงใหม่ 2 (หางดง)',
+                category: 'malls',
+                coords: [18.740879, 98.958740],
+                hours: '06:00–23:00 น.',
+                rating: '4.4 (3,593)',
+                price: 'ค้าส่ง/ซูเปอร์',
+                highlights: 'แหล่งซื้อวัตถุดิบอาหารสด เนื้อสัตว์ เครื่องดื่ม และของใช้ยกแพ็กสำหรับพักระยะยาวหรือจัดปาร์ตี้',
+                mapUrl: 'https://maps.google.com/maps?cid=91861173418700838'
+            },
+            {
+                id: 'bigc-place-hang-dong',
+                name: 'บิ๊กซี เพลส หางดง (แม่เหียะ)',
+                category: 'malls',
+                coords: [18.743012, 98.961391],
+                hours: '09:00–22:00 น.',
+                rating: '4.3 (5,349)',
+                price: 'ไฮเปอร์มาร์เก็ต',
+                highlights: 'ห้างสรรพสินค้าและซูเปอร์มาร์เก็ตบนถนนหางดง มีร้านอาหาร ธนาคาร และตลาดนัดช่วงเย็น',
+                mapUrl: 'https://maps.google.com/maps?cid=17444291948089489132'
+            },
+            {
+                id: 'central-airport',
+                name: 'เซ็นทรัล เชียงใหม่ แอร์พอร์ต (Central Airport)',
+                category: 'malls',
+                coords: [18.769236, 98.975721],
+                hours: 'จ–ศ 11:00–21:00, ส–อา 10:00–21:00 น.',
+                rating: '4.5 (16,010)',
+                price: 'ศูนย์การค้า',
+                highlights: 'ห้างใหญ่ใกล้สนามบิน มีโซนกาดหลวงในร่ม อาหารพื้นเมือง โรงหนัง และจุดช้อปของฝากก่อนบินกลับ',
+                mapUrl: 'https://maps.google.com/maps?cid=10314348491721489760'
+            },
+            {
+                id: 'central-festival',
+                name: 'เซ็นทรัล เชียงใหม่ (Central Festival)',
+                category: 'malls',
+                coords: [18.807593, 99.018227],
+                hours: '10:00–22:00 น.',
+                rating: '4.5 (20,803)',
+                price: 'ศูนย์การค้าใหญ่ที่สุด',
+                highlights: 'ศูนย์การค้าใหญ่ที่สุดในภาคเหนือ ครบทั้งแบรนด์แฟชั่น ร้านอาหารดัง IMAX และ Tops Food Hall',
+                mapUrl: 'https://maps.google.com/maps?cid=322529596830662200'
+            },
+            {
+                id: 'maya-shopping',
+                name: 'เมญ่า ไลฟ์สไตล์ (MAYA Chiang Mai)',
+                category: 'malls',
+                coords: [18.802082, 98.967173],
+                hours: '10:00–22:00 น.',
+                rating: '4.4 (18,105)',
+                price: 'ไลฟ์สไตล์มอลล์',
+                highlights: 'ห้างแลนด์มาร์กสี่แยกรินคำ–นิมมานฯ มีโรงภาพยนตร์, Rimping ชั้น B1, CAMP 24 ชม. และดาดฟ้าชมวิวดอยสุเทพ',
+                mapUrl: 'https://maps.google.com/maps?cid=2634136185446806142'
+            },
+            {
+                id: 'one-nimman',
+                name: 'วัน นิมมาน (One Nimman)',
+                category: 'malls',
+                coords: [18.800570, 98.967563],
+                hours: '11:00–22:00 น.',
+                rating: '4.5 (14,214)',
+                price: 'คอมมูนิตี้มอลล์',
+                highlights: 'คอมมูนิตี้มอลล์สถาปัตยกรรมอิฐแดงใจกลางนิมมานฯ รวมร้านดีไซน์ คาเฟ่ และตลาดนัดยามเย็น',
+                mapUrl: 'https://maps.google.com/maps?cid=4179123163732524983'
+            },
+            {
+                id: 'cnx-airport',
+                name: 'ท่าอากาศยานเชียงใหม่ (สนามบิน CNX)',
+                category: 'transport',
+                coords: [18.766800, 98.962600],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.2 (11,600)',
+                price: 'สนามบินนานาชาติ',
+                highlights: 'สนามบินนานาชาติเชียงใหม่ เดินทางจากบ้านพักประมาณ 15–25 นาที (ขึ้นกับสภาพการจราจร)',
+                mapUrl: 'https://maps.google.com/maps?q=18.7668,98.9626'
+            },
+            {
+                id: 'lanna-intl-school',
+                name: 'Lanna International School (หางดง)',
+                category: 'schools',
+                coords: [18.696717, 98.965070],
+                hours: 'จ–ศ 07:30–16:30 น.',
+                rating: 'หลักสูตรอังกฤษ',
+                price: 'โรงเรียนนานาชาติ',
+                highlights: 'โรงเรียนนานาชาติหลักสูตรอังกฤษ (IGCSE / A-Level) ย่านบ้านแหวน อ.หางดง',
+                mapUrl: 'https://maps.google.com/maps?cid=5068856352265600194'
+            },
+            {
+                id: 'panyaden-intl-school',
+                name: 'โรงเรียนนานาชาติปัญญาเด่น (Panyaden)',
+                category: 'schools',
+                coords: [18.704587, 98.916443],
+                hours: 'จ–ศ 08:00–16:30 น.',
+                rating: 'หลักสูตร IB / พุทธปัญญา',
+                price: 'โรงเรียนนานาชาติ',
+                highlights: 'โรงเรียนนานาชาติสถาปัตยกรรมไม้ไผ่ที่เป็นมิตรกับสิ่งแวดล้อม ย่านน้ำแพร่ อยู่ใกล้บ้านพักมาก',
+                mapUrl: 'https://maps.google.com/maps?cid=10954350787208465146'
+            },
+            {
+                id: 'wat-ton-kwaen',
+                name: 'วัดอินทราวาส (วัดต้นเกว๋น)',
+                category: 'attractions',
+                coords: [18.722813, 98.925422],
+                hours: '06:00–17:00 น.',
+                rating: '4.8 (3,569)',
+                price: 'เข้าชมฟรี',
+                highlights: 'วัดไม้ล้านนาโบราณที่สมบูรณ์มาก ใกล้บ้านพัก นิยมมาถ่ายรูปกับสถาปัตยกรรมล้านนาดั้งเดิม',
+                mapUrl: 'https://maps.google.com/maps?cid=8168486233061748994'
+            },
+            {
+                id: 'baan-tawai',
+                name: 'บ้านถวาย (หมู่บ้านหัตถกรรมไม้แกะสลัก)',
+                category: 'attractions',
+                coords: [18.687957, 98.947206],
+                hours: '09:00–18:00 น.',
+                rating: '4.4 (348)',
+                price: 'หมู่บ้านหัตถกรรม',
+                highlights: 'แหล่งรวมงานไม้แกะสลัก ของแต่งบ้าน และหัตถกรรมล้านนาชื่อดังของหางดง',
+                mapUrl: 'https://maps.google.com/maps?cid=15992476142990938361'
+            },
+            {
+                id: 'jungle-de-cafe-hang-dong',
+                name: 'Jungle De Cafe บ้านถวาย (Buffalo Island)',
+                category: 'cafe',
+                coords: [18.680470, 98.959989],
+                hours: 'จ–พฤ/อา 07:00–20:00, ศ–ส 07:00–22:00 น.',
+                rating: '4.6 (82)',
+                price: '200–400 ฿',
+                highlights: 'คาเฟ่และร้านอาหารบรรยากาศร่มรื่นวิวทุ่งนาในโซนบ้านถวาย มีทั้งโซนแอร์และเอาท์ดอร์',
+                mapUrl: 'https://maps.google.com/maps?cid=2883255180105608112'
+            },
+            {
+                id: 'ob-khan-national-park',
+                name: 'อุทยานแห่งชาติออบขาน',
+                category: 'attractions',
+                coords: [18.722942, 98.821493],
+                hours: '08:30–16:30 น.',
+                rating: '4.7 (865)',
+                price: 'เข้าชมฟรี',
+                highlights: 'โกรกธารหินผาและลำน้ำธรรมชาติในหุบเขาหางดง เหมาะกับเดินชมธรรมชาติและปิกนิก',
+                mapUrl: 'https://maps.google.com/maps?cid=14180766455111732270'
+            },
+            {
+                id: 'royal-rose-garden',
+                name: 'สวนกุหลาบหลวง (โครงการหลวงทุ่งเริง)',
+                category: 'attractions',
+                coords: [18.812242, 98.817484],
+                hours: '09:00–17:00 น.',
+                rating: '4.4 (878)',
+                price: 'เข้าชมฟรี',
+                highlights: 'สวนกุหลาบสไตล์อังกฤษบนเส้นทางหางดง–สะเมิง มีคาเฟ่ อาหารโครงการหลวง และชากุหลาบ',
+                mapUrl: 'https://maps.google.com/maps?cid=2751643834032297622'
+            },
+            {
+                id: 'nimman-road',
+                name: 'ย่านถนนนิมมานเหมินท์ (Nimman)',
+                category: 'attractions',
+                coords: [18.796706, 98.966258],
+                hours: 'เปิดตลอดวัน (ร้านค้า 09:00–22:00 น.)',
+                rating: '4.5',
+                price: 'ย่านไลฟ์สไตล์',
+                highlights: 'ถนนสายคาเฟ่ ร้านอาหาร บาร์ และร้านดีไซน์สุดฮิตของเชียงใหม่',
+                mapUrl: 'https://maps.google.com/maps?q=18.796706,98.966258'
+            },
+            {
+                id: 'tha-phae-gate',
+                name: 'ประตูท่าแพ (Tha Phae Gate)',
+                category: 'attractions',
+                coords: [18.787664, 98.993421],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.4 (30,805)',
+                price: 'แลนด์มาร์กเมืองเก่า',
+                highlights: 'แลนด์มาร์กกำแพงเมืองอิฐแดงใจกลางเชียงใหม่ จุดถ่ายรูปยอดนิยมและจุดเริ่มถนนคนเดินวันอาทิตย์',
+                mapUrl: 'https://maps.google.com/maps?cid=11329807256011745014'
+            },
+            {
+                id: 'tha-phae-walking-street',
+                name: 'ถนนคนเดินท่าแพ (วันอาทิตย์)',
+                category: 'markets',
+                coords: [18.788100, 98.987922],
+                hours: 'เฉพาะวันอาทิตย์ 17:00–22:30 น.',
+                rating: '4.5 (6,956)',
+                price: 'ตลาดนัดกลางคืน',
+                highlights: 'ถนนคนเดินที่ใหญ่ที่สุดในเชียงใหม่บนถนนราชดำเนิน ครบทั้งงานคราฟต์ เสื้อผ้า และของกินพื้นเมือง',
+                mapUrl: 'https://maps.google.com/maps?cid=15918740970844592459'
+            },
+            {
+                id: 'chiang-mai-night-bazaar',
+                name: 'เชียงใหม่ไนท์บาซาร์ (Night Bazaar)',
+                category: 'markets',
+                coords: [18.785434, 99.000228],
+                hours: 'ทุกวัน 17:00–00:00 น.',
+                rating: '4.3 (28,146)',
+                price: 'ตลาดกลางคืน',
+                highlights: 'ตลาดกลางคืนชื่อดังบนถนนช้างคลาน เปิดทุกคืน มีสตรีทฟู้ด ของฝาก และดนตรีสด',
+                mapUrl: 'https://maps.google.com/maps?cid=805850765827944477'
+            },
+            {
+                id: 'kad-luang-warorot',
+                name: 'กาดหลวง (ตลาดวโรรส)',
+                category: 'markets',
+                coords: [18.790406, 99.000556],
+                hours: '06:00–18:00 น.',
+                rating: '4.4 (7,994)',
+                price: 'ตลาดของฝาก',
+                highlights: 'ตลาดเก่าแก่คู่เมืองเชียงใหม่ แหล่งซื้อไส้อั่ว น้ำพริกหนุ่ม แคบหมู ผลไม้อบแห้ง และดอกไม้สด',
+                mapUrl: 'https://maps.google.com/maps?cid=2648256326189542464'
+            },
+            {
+                id: '711-khong-khao',
+                name: '7-Eleven บ้านโขงขาว (09308) [นอกปั๊ม]',
+                category: 'seven',
+                coords: [18.709338, 98.921297],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.3 (24)',
+                price: '7-Eleven นอกปั๊ม',
+                highlights: 'สาขาตั้งเดี่ยวใกล้บ้านพักมากที่สุดฝั่งบ้านโขงขาว–บ้านแหวน มีที่จอดรถสะดวก',
+                mapUrl: 'https://maps.google.com/maps?cid=1806568251866170445'
+            },
+            {
+                id: '711-ban-waen',
+                name: '7-Eleven บ้านแหวน (09266) [นอกปั๊ม]',
+                category: 'seven',
+                coords: [18.707487, 98.935641],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.1 (194)',
+                price: '7-Eleven นอกปั๊ม',
+                highlights: 'สาขาตั้งเดี่ยวในย่านบ้านแหวน ห่างบ้านพักประมาณ 1 กม. สินค้าครบ',
+                mapUrl: 'https://maps.google.com/maps?cid=11141083946453724788'
+            },
+            {
+                id: '711-baan-tawai',
+                name: '7-Eleven บ้านถวาย [นอกปั๊ม]',
+                category: 'seven',
+                coords: [18.689412, 98.945734],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.1 (21)',
+                price: '7-Eleven นอกปั๊ม',
+                highlights: 'ร้านขนาดใหญ่ตั้งเดี่ยวโซนทางเข้าบ้านถวาย จอดรถง่าย',
+                mapUrl: 'https://maps.google.com/maps?cid=12627584509388380983'
+            },
+            {
+                id: '711-kwanwieng',
+                name: '7-Eleven หน้าหมู่บ้านขวัญเวียง (09209) [นอกปั๊ม]',
+                category: 'seven',
+                coords: [18.720045, 98.962943],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.0 (8)',
+                price: '7-Eleven นอกปั๊ม',
+                highlights: 'สาขาตั้งเดี่ยวริมถนนวงแหวนรอบ 3 หน้าหมู่บ้านขวัญเวียง มี All Café',
+                mapUrl: 'https://maps.google.com/maps?cid=3700549511630583325'
+            },
+            {
+                id: '711-ban-boe',
+                name: '7-Eleven บ้านเบ้อ (14779) [นอกปั๊ม]',
+                category: 'seven',
+                coords: [18.721462, 98.954734],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.1 (8)',
+                price: '7-Eleven นอกปั๊ม',
+                highlights: 'สาขาตั้งเดี่ยวริมถนนรอบเมืองเชียงใหม่ ต.สันผักหวาน',
+                mapUrl: 'https://maps.google.com/maps?cid=18356386281845722960'
+            },
+            {
+                id: '711-star-ave5',
+                name: '7-Eleven สตาร์เอวีนิว 5 (13053) [นอกปั๊ม]',
+                category: 'seven',
+                coords: [18.725262, 98.952484],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '3.6 (16)',
+                price: '7-Eleven นอกปั๊ม',
+                highlights: 'สาขาตั้งเดี่ยวหน้าโครงการ Star Avenue 5 หางดง จอดรถยนต์ได้หลายคัน',
+                mapUrl: 'https://maps.google.com/maps?cid=9344167770065803787'
+            },
+            {
+                id: '711-mae-khak',
+                name: '7-Eleven บ้านแม่ขัก (16260) [นอกปั๊ม]',
+                category: 'seven',
+                coords: [18.677724, 98.917717],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '3.6 (26)',
+                price: '7-Eleven นอกปั๊ม',
+                highlights: 'สาขาตั้งเดี่ยวริมถนนเชียงใหม่–ฮอด ทางไปตลาดสดหางดง',
+                mapUrl: 'https://maps.google.com/maps?cid=5116766042381060887'
+            },
+            {
+                id: '711-tong-kai-nuea',
+                name: '7-Eleven บ้านตองกายเหนือ (15059) [นอกปั๊ม]',
+                category: 'seven',
+                coords: [18.741462, 98.937828],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.3 (54)',
+                price: '7-Eleven นอกปั๊ม',
+                highlights: 'สาขาตั้งเดี่ยวย่านแม่เหียะ–หนองควาย ใกล้ถนนคันคลอง',
+                mapUrl: 'https://maps.google.com/maps?cid=7828712270589058299'
+            },
+            {
+                id: '711-cfa',
+                name: '7-Eleven โครงการ CFA เชียงใหม่ [นอกปั๊ม]',
+                category: 'seven',
+                coords: [18.702413, 98.965609],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '3.1 (17)',
+                price: '7-Eleven นอกปั๊ม',
+                highlights: 'สาขาตั้งเดี่ยวในโซนสันผักหวาน–บ้านแหวน',
+                mapUrl: 'https://maps.google.com/maps?cid=5268650318986788850'
+            },
+            {
+                id: '711-mae-hia-3',
+                name: '7-Eleven แม่เหียะ 3 (06181) [นอกปั๊ม]',
+                category: 'seven',
+                coords: [18.746994, 98.952469],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.1 (18)',
+                price: '7-Eleven นอกปั๊ม',
+                highlights: 'สาขาตั้งเดี่ยวริมถนนสมโภชเชียงใหม่ 700 ปี (วงแหวนรอบกลาง)',
+                mapUrl: 'https://maps.google.com/maps?cid=15855985937081297425'
+            },
+            {
+                id: '711-pa-hiang',
+                name: '7-Eleven บ้านป่าเหียง (อ.หางดง) [นอกปั๊ม]',
+                category: 'seven',
+                coords: [18.653465, 98.905611],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.0',
+                price: '7-Eleven นอกปั๊ม',
+                highlights: 'สาขาตั้งเดี่ยวริมถนนเชียงใหม่–ฮอด ต.หารแก้ว อ.หางดง',
+                mapUrl: 'https://maps.google.com/maps?q=18.653465,98.905611'
+            },
+            {
+                id: 'ptt-hang-dong',
+                name: 'ปั๊ม ปตท. หางดง (มี EV Station PluZ)',
+                category: 'gas',
+                coords: [18.693912, 98.925769],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.2 (517)',
+                price: 'ปั๊มน้ำมัน/EV',
+                highlights: 'ปั๊ม ปตท. ใกล้บ้านพักที่สุดบนถนนเชียงใหม่–ฮอด มีจุดชาร์จรถไฟฟ้า EV และตู้ ATM',
+                mapUrl: 'https://maps.google.com/maps?q=18.693912,98.925769'
+            },
+            {
+                id: 'ptt-cm-hang-dong',
+                name: 'ปั๊ม ปตท. เชียงใหม่–หางดง (แม่เหียะ)',
+                category: 'gas',
+                coords: [18.730982, 98.951505],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.1 (288)',
+                price: 'ปั๊มน้ำมัน',
+                highlights: 'ปั๊ม ปตท. ใหญ่ริมถนนเชียงใหม่–หางดง ฝั่งขาเข้า–ออกเมือง สะดวกครบครัน',
+                mapUrl: 'https://maps.google.com/maps?cid=128965541545095878'
+            },
+            {
+                id: 'pt-mae-hia-ev',
+                name: 'ปั๊ม PT เชียงใหม่ แม่เหียะ (น้ำมัน + EV)',
+                category: 'gas',
+                coords: [18.739988, 98.957547],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.0 (89)',
+                price: 'ปั๊มน้ำมัน/EV',
+                highlights: 'ปั๊ม PT ใกล้แม็คโครหางดง มีหัวจ่ายน้ำมันและจุดชาร์จรถไฟฟ้า EV',
+                mapUrl: 'https://maps.google.com/maps?cid=1997992020422640389'
+            },
+            {
+                id: 'bangchak-mae-hia',
+                name: 'ปั๊มบางจาก แม่เหียะ (วงแหวนรอบกลาง)',
+                category: 'gas',
+                coords: [18.740579, 98.965118],
+                hours: 'เปิด 24 ชั่วโมง',
+                rating: '4.3 (116)',
+                price: 'ปั๊มน้ำมัน',
+                highlights: 'ปั๊มบางจากริมถนนสมโภชเชียงใหม่ 700 ปี ใกล้แยกบิ๊กซีแม่เหียะ',
+                mapUrl: 'https://maps.google.com/maps?cid=182459345500851864'
+            }
+        ];
+
+        function haversineKm(c1, c2) {
+            const toRad = d => (d * Math.PI) / 180;
+            const R = 6371;
+            const dLat = toRad(c2[0] - c1[0]);
+            const dLon = toRad(c2[1] - c1[1]);
+            const a =
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(toRad(c1[0])) * Math.cos(toRad(c2[0])) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        PLACES.forEach(p => {
+            p.distanceKm = haversineKm(HOME.coords, p.coords);
+        });
+        PLACES.sort((a, b) => a.distanceKm - b.distanceKm);
+
+        let savedIds = new Set();
+        try {
+            const raw = localStorage.getItem('hd_guest_saved');
+            if (raw) savedIds = new Set(JSON.parse(raw));
+        } catch (e) { }
+
+        let savedLang = 'th';
+        try {
+            const l = localStorage.getItem('hd_guest_lang');
+            if (l && I18N[l]) savedLang = l;
+        } catch (e) { }
+
+        let state = {
+            lang: savedLang,
+            area: 'all',
+            category: 'all',
+            query: '',
+            selectedId: null
+        };
+
+        function t() {
+            return I18N[state.lang] || I18N.th;
+        }
+
+        function getPlaceName(p) {
+            if (state.lang === 'th') return p.name;
+            const en = PLACE_EN[p.id];
+            return en ? `${en.name}` : p.name;
+        }
+
+        function getPlaceDesc(p) {
+            if (state.lang === 'th') return p.highlights;
+            const en = PLACE_EN[p.id];
+            return en ? en.desc : p.highlights;
+        }
+
+        function persistSaved() {
+            try {
+                localStorage.setItem('hd_guest_saved', JSON.stringify([...savedIds]));
+            } catch (e) { }
+        }
+
+        function getCategoryMeta(catId) {
+            const base = CATEGORIES.find(c => c.id === catId) || CATEGORIES[0];
+            return { ...base, label: (t().cats && t().cats[catId]) || base.label };
+        }
+
+        function getFilteredPlaces() {
+            const q = state.query.trim().toLowerCase();
+            return PLACES.filter(p => {
+                if (state.area !== 'all' && PLACE_AREA_MAP[p.id] !== state.area) {
+                    return false;
+                }
+                if (state.category === 'saved') {
+                    if (!savedIds.has(p.id)) return false;
+                } else if (state.category === 'recommended') {
+                    if (!p.recommended) return false;
+                } else if (state.category !== 'all' && p.category !== state.category) {
+                    return false;
+                }
+                if (!q) return true;
+                const en = PLACE_EN[p.id] || { name: '', desc: '' };
+                return (
+                    p.name.toLowerCase().includes(q) ||
+                    p.highlights.toLowerCase().includes(q) ||
+                    en.name.toLowerCase().includes(q) ||
+                    en.desc.toLowerCase().includes(q) ||
+                    p.price.toLowerCase().includes(q) ||
+                    getCategoryMeta(p.category).label.toLowerCase().includes(q)
+                );
+            });
+        }
+
+        // Initialize Leaflet Map with keyless ArcGIS World Street Map tiles
+        const map = L.map('map', {
+            center: HOME.coords,
+            zoom: 14,
+            zoomControl: true
+        });
+
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri &mdash; Source: Esri, HERE, Garmin, USGS',
+            maxZoom: 19
+        }).addTo(map);
+
+        // Home Marker
+        const homeIcon = L.divIcon({
+            className: '',
+            html: `<div class="custom-pin home-pulse" style="width:36px;height:36px;background:#B85D3B;font-size:16px;">🏠</div>`,
+            iconSize: [36, 36],
+            iconAnchor: [18, 18],
+            popupAnchor: [0, -18]
+        });
+
+        const homeMarker = L.marker(HOME.coords, { icon: homeIcon, zIndexOffset: 1000 }).addTo(map);
+        function updateHomePopup() {
+            const tr = t();
+            homeMarker.setPopupContent(`
+        <div style="min-width:200px;">
+          <div style="font-weight:700;font-size:14px;color:#14241E;">${tr.homeName}</div>
+          <div style="font-size:12px;color:#496159;margin-top:2px;">${tr.homeCoordsLabel}: ${HOME.dms}</div>
+          <a href="${HOME.mapUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;font-size:12px;font-weight:600;color:#8A3C20;text-decoration:underline;">${tr.openHomeMap}</a>
+        </div>
+      `);
+        }
+        homeMarker.bindPopup('');
+        updateHomePopup();
+
+        const markersById = {};
+        const markerLayerGroup = L.layerGroup().addTo(map);
+
+        function createPlaceIcon(place, isSelected) {
+            const cat = getCategoryMeta(place.category);
+            const size = isSelected ? 34 : 28;
+            const emojiMap = {
+                cafe: '☕',
+                dining: '🍽',
+                malls: '🏬',
+                markets: '🛒',
+                seven: '🏪',
+                gas: '⛽',
+                transport: '✈️',
+                schools: '🎓',
+                attractions: '🌿',
+                medical: '✚'
+            };
+            const iconText = emojiMap[place.category] || '📍';
+            return L.divIcon({
+                className: '',
+                html: `<div class="custom-pin" style="width:${size}px;height:${size}px;background:${cat.color};font-size:${isSelected ? 15 : 13}px;${isSelected ? 'transform:scale(1.15);box-shadow:0 0 0 4px rgba(20,36,30,0.2);' : ''}">${iconText}</div>`,
+                iconSize: [size, size],
+                iconAnchor: [size / 2, size / 2],
+                popupAnchor: [0, -size / 2]
+            });
+        }
+
+        function buildPopupHtml(place) {
+            const tr = t();
+            const cat = getCategoryMeta(place.category);
+            const isSaved = savedIds.has(place.id);
+            return `
+        <div style="min-width:225px;max-width:260px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+            <span style="font-size:11px;font-weight:600;color:${cat.color};">${cat.label}</span>
+            <span style="font-size:11px;color:#496159;">${tr.kmAway(place.distanceKm.toFixed(1))}</span>
+          </div>
+          <div style="font-weight:700;font-size:14.5px;color:#14241E;margin-bottom:4px;">${getPlaceName(place)}</div>
+          <div style="font-size:12px;color:#2E423B;margin-bottom:6px;">${getPlaceDesc(place)}</div>
+          <div style="font-size:11.5px;color:#496159;margin-bottom:8px;">
+            ${tr.openLabel} ${place.hours} · ★ ${place.rating}
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <a href="${place.mapUrl}" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;background:#2B6A5B;color:#fff;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:600;text-decoration:none;">${tr.navigateFull}</a>
+            <button type="button" data-popup-save="${place.id}" style="background:${isSaved ? '#14241E' : '#EEF3F1'};color:${isSaved ? '#fff' : '#14241E'};border:none;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">${isSaved ? tr.saved : tr.save}</button>
+          </div>
+        </div>
+      `;
+        }
+
+        function renderMarkers(filtered) {
+            markerLayerGroup.clearLayers();
+            Object.keys(markersById).forEach(k => delete markersById[k]);
+
+            filtered.forEach(place => {
+                const isSelected = state.selectedId === place.id;
+                const marker = L.marker(place.coords, {
+                    icon: createPlaceIcon(place, isSelected),
+                    zIndexOffset: isSelected ? 500 : 100
+                });
+                marker.bindPopup(buildPopupHtml(place));
+                marker.on('click', () => {
+                    selectPlace(place.id, false);
+                });
+                marker.addTo(markerLayerGroup);
+                markersById[place.id] = marker;
+            });
+        }
+
+        function renderCategoryFilters() {
+            const container = document.getElementById('category-filters');
+            container.innerHTML = CATEGORIES.map(cat => {
+                const active = state.category === cat.id;
+                const areaPlaces = state.area === 'all' ? PLACES : PLACES.filter(p => PLACE_AREA_MAP[p.id] === state.area);
+                const count =
+                    cat.id === 'all'
+                        ? areaPlaces.length
+                        : cat.id === 'recommended'
+                            ? areaPlaces.filter(p => p.recommended).length
+                            : cat.id === 'saved'
+                                ? areaPlaces.filter(p => savedIds.has(p.id)).length
+                                : areaPlaces.filter(p => p.category === cat.id).length;
+
+                return `
+          <button
+            type="button"
+            data-cat="${cat.id}"
+            class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer border ${active
+                        ? 'bg-[#14241E] text-white border-[#14241E]'
+                        : 'bg-[#F4F7F5] text-[#2E423B] border-emerald-950/10 hover:bg-emerald-950/5'
+                    }"
+          >
+            <span class="w-2 h-2 rounded-full" style="background:${active ? '#fff' : cat.color}"></span>
+            <span>${cat.label}</span>
+            <span class="opacity-70">(${count})</span>
+          </button>
+        `;
+            }).join('');
+        }
+
+        function renderList(filtered) {
+            const tr = t();
+            const list = document.getElementById('places-list');
+            const summary = document.getElementById('results-summary');
+            summary.textContent = tr.showing(filtered.length);
+
+            if (filtered.length === 0) {
+                list.innerHTML = `
+          <div class="text-center py-10 px-4 text-emerald-900/60 text-sm">
+            ${tr.empty}
+          </div>
+        `;
+                return;
+            }
+
+            list.innerHTML = filtered.map(place => {
+                const cat = getCategoryMeta(place.category);
+                const isSelected = state.selectedId === place.id;
+                const isSaved = savedIds.has(place.id);
+
+                return `
+          <article
+            id="card-${place.id}"
+            data-place-id="${place.id}"
+            class="rounded-2xl p-3.5 transition cursor-pointer border ${isSelected
+                        ? 'bg-white border-[#2B6A5B] ring-2 ring-[#2B6A5B]/20 shadow-sm'
+                        : 'bg-white border-emerald-950/10 hover:border-emerald-950/25'
+                    }"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F4F7F5]" style="color:${cat.color}">
+                    <span class="w-1.5 h-1.5 rounded-full" style="background:${cat.color}"></span>
+                    ${cat.label}
+                  </span>
+                  ${place.recommended ? `<span class="inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">${tr.cats.recommended}</span>` : ''}
+                  <span class="text-[11px] font-medium text-emerald-900/60">${tr.kmAway(place.distanceKm.toFixed(1))}</span>
+                </div>
+                <h2 class="text-sm sm:text-[15px] font-bold text-[#14241E] leading-snug">${getPlaceName(place)}</h2>
+              </div>
+              <button
+                type="button"
+                data-save-id="${place.id}"
+                class="shrink-0 p-1.5 rounded-lg transition cursor-pointer ${isSaved
+                        ? 'bg-[#2B6A5B]/15 text-[#2B6A5B]'
+                        : 'text-emerald-900/40 hover:bg-emerald-950/5 hover:text-emerald-900'
+                    }"
+                title="${isSaved ? tr.saved : tr.save}"
+              >
+                <i data-lucide="bookmark" class="w-4 h-4 ${isSaved ? 'fill-current' : ''}"></i>
+              </button>
+            </div>
+
+            <p class="text-xs text-emerald-900/75 mt-1.5 leading-relaxed">${getPlaceDesc(place)}</p>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2.5 border-t border-emerald-950/10 text-xs">
+              <div class="text-emerald-900/70">
+                <span>${place.hours}</span>
+                <span class="mx-1">·</span>
+                <span class="font-medium text-amber-700">★ ${place.rating}</span>
+              </div>
+              <a
+                href="${place.mapUrl}"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-nav-link="true"
+                class="inline-flex items-center gap-1 font-semibold text-[#8A3C20] hover:underline"
+              >
+                <span>${tr.navigate}</span>
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+              </a>
+            </div>
+          </article>
+        `;
+            }).join('');
+        }
+
+        function updateSavedCount() {
+            document.getElementById('saved-count').textContent = savedIds.size;
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 2400);
+        }
+
+        function selectPlace(id, fly = true) {
+            state.selectedId = id;
+            const filtered = getFilteredPlaces();
+            renderList(filtered);
+            renderMarkers(filtered);
+            lucide.createIcons();
+
+            const place = PLACES.find(p => p.id === id);
+            const marker = markersById[id];
+            if (place && marker) {
+                if (fly) {
+                    map.flyTo(place.coords, 15, { duration: 0.6 });
+                }
+                marker.openPopup();
+            }
+            const card = document.getElementById(`card-${id}`);
+            if (card) {
+                card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        function toggleSave(id) {
+            const tr = t();
+            if (savedIds.has(id)) {
+                savedIds.delete(id);
+                showToast(tr.toastRemoved);
+            } else {
+                savedIds.add(id);
+                showToast(tr.toastSaved);
+            }
+            persistSaved();
+            updateSavedCount();
+            renderAll();
+            if (state.selectedId === id && markersById[id]) {
+                markersById[id].openPopup();
+            }
+        }
+
+        function renderSelectors() {
+            const tr = t();
+            const areaSelect = document.getElementById('area-select');
+            areaSelect.innerHTML = AREAS.map(a => {
+                const cnt = a === 'all' ? PLACES.length : PLACES.filter(p => PLACE_AREA_MAP[p.id] === a).length;
+                return `<option value="${a}" ${state.area === a ? 'selected' : ''}>${tr.areas[a]} (${cnt})</option>`;
+            }).join('');
+
+            const jumpSelect = document.getElementById('place-jump-select');
+            const jumpList = state.area === 'all' ? PLACES : PLACES.filter(p => PLACE_AREA_MAP[p.id] === state.area);
+            jumpSelect.innerHTML = `<option value="">${tr.jumpDefault(jumpList.length)}</option>` + jumpList.map(p =>
+                `<option value="${p.id}" ${state.selectedId === p.id ? 'selected' : ''}>${getPlaceName(p)} (${p.distanceKm.toFixed(1)} km)</option>`
+            ).join('');
+        }
+
+        function applyLanguageUI() {
+            const tr = t();
+            document.documentElement.lang = state.lang;
+            document.title = tr.title;
+            document.getElementById('header-title').textContent = tr.title;
+            document.getElementById('header-subtitle').textContent = tr.subtitle;
+            document.getElementById('lbl-btn-home').textContent = tr.btnHome;
+            document.getElementById('lbl-btn-fit').textContent = tr.btnFit;
+            document.getElementById('lbl-btn-copy').textContent = tr.btnCopy;
+            document.getElementById('search-input').placeholder = tr.searchPlaceholder;
+            document.getElementById('sort-label').textContent = tr.sortLabel;
+            document.getElementById('lang-select').value = state.lang;
+
+            const legendEl = document.getElementById('map-legend');
+            legendEl.innerHTML = `
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#B85D3B]"></span>${tr.legend.home}</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#0F766E]"></span>${tr.legend.cafe}</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#D97706]"></span>${tr.legend.dining}</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#0284C7]"></span>${tr.legend.malls}</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#2563EB]"></span>${tr.legend.markets}</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#16A34A]"></span>${tr.legend.seven}</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#EA580C]"></span>${tr.legend.gas}</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#475569]"></span>${tr.legend.transport}</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#059669]"></span>${tr.legend.schools}</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#7C3AED]"></span>${tr.legend.attractions}</span>
+        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#DC2626]"></span>${tr.legend.medical}</span>
+      `;
+            updateHomePopup();
+        }
+
+        function renderAll() {
+            applyLanguageUI();
+            renderSelectors();
+            const filtered = getFilteredPlaces();
+            renderCategoryFilters();
+            renderList(filtered);
+            renderMarkers(filtered);
+            updateSavedCount();
+            lucide.createIcons();
+        }
+
+        // Event Delegation & Listeners
+        document.getElementById('category-filters').addEventListener('click', e => {
+            const btn = e.target.closest('button[data-cat]');
+            if (!btn) return;
+            state.category = btn.dataset.cat;
+            renderAll();
+        });
+
+        document.getElementById('places-list').addEventListener('click', e => {
+            if (e.target.closest('a[data-nav-link]')) return;
+            const saveBtn = e.target.closest('button[data-save-id]');
+            if (saveBtn) {
+                e.stopPropagation();
+                toggleSave(saveBtn.dataset.saveId);
+                return;
+            }
+            const card = e.target.closest('article[data-place-id]');
+            if (card) {
+                selectPlace(card.dataset.placeId, true);
+            }
+        });
+
+        document.addEventListener('click', e => {
+            const popupSave = e.target.closest('button[data-popup-save]');
+            if (popupSave) {
+                toggleSave(popupSave.dataset.popupSave);
+            }
+        });
+
+        const searchInput = document.getElementById('search-input');
+        const clearBtn = document.getElementById('btn-clear-search');
+        searchInput.addEventListener('input', () => {
+            state.query = searchInput.value;
+            clearBtn.classList.toggle('hidden', !state.query);
+            renderAll();
+        });
+        clearBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            state.query = '';
+            clearBtn.classList.add('hidden');
+            renderAll();
+        });
+
+        document.getElementById('btn-home').addEventListener('click', () => {
+            state.selectedId = null;
+            map.flyTo(HOME.coords, 14, { duration: 0.6 });
+            homeMarker.openPopup();
+            renderAll();
+        });
+
+        document.getElementById('btn-fit-all').addEventListener('click', () => {
+            const coords = [HOME.coords, ...getFilteredPlaces().map(p => p.coords)];
+            if (coords.length > 1) {
+                map.fitBounds(L.latLngBounds(coords), { padding: [40, 40] });
+            }
+        });
+
+        document.getElementById('btn-copy-plan').addEventListener('click', () => {
+            const targetList = savedIds.size > 0
+                ? PLACES.filter(p => savedIds.has(p.id))
+                : getFilteredPlaces();
+
+            const tr = t();
+            const text = [
+                `${tr.planHeader} (${HOME.dms})`,
+                ...targetList.map((p, i) => `${i + 1}. ${getPlaceName(p)} (${p.hours}) - ${p.mapUrl}`)
+            ].join('\n');
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    showToast(tr.toastCopied(targetList.length));
+                }).catch(() => fallbackCopy(text, targetList.length));
+            } else {
+                fallbackCopy(text, targetList.length);
+            }
+        });
+
+        function fallbackCopy(text, count) {
+            const tr = t();
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast(tr.toastCopied(count));
+            } catch (e) {
+                showToast(tr.toastCopyFail);
+            }
+            document.body.removeChild(ta);
+        }
+
+        document.getElementById('lang-select').addEventListener('change', e => {
+            state.lang = e.target.value;
+            try { localStorage.setItem('hd_guest_lang', state.lang); } catch (err) { }
+            renderAll();
+            if (state.selectedId && markersById[state.selectedId]) {
+                markersById[state.selectedId].openPopup();
+            }
+        });
+
+        document.getElementById('area-select').addEventListener('change', e => {
+            state.area = e.target.value;
+            state.selectedId = null;
+            renderAll();
+            const coords = [HOME.coords, ...getFilteredPlaces().map(p => p.coords)];
+            if (coords.length > 1) {
+                map.fitBounds(L.latLngBounds(coords), { padding: [40, 40] });
+            }
+        });
+
+        document.getElementById('place-jump-select').addEventListener('change', e => {
+            const id = e.target.value;
+            if (!id) return;
+            state.category = 'all';
+            state.query = '';
+            document.getElementById('search-input').value = '';
+            document.getElementById('btn-clear-search').classList.add('hidden');
+            renderAll();
+            selectPlace(id, true);
+        });
+
+        // Initial render
+        renderAll();
+        homeMarker.openPopup();
+    </script>
+</body>
+
+</html>
